@@ -1,0 +1,15 @@
+# safety_rules.yaml: generates keepouts, netclasses and DRC rules. Numbers are an EXAMPLE (300 V, OVC III, PD2); look them up for your standard.
+domains:
+  - {name: MAINS, nets: ["AC_*"], ground: "AC_N"}
+  - {name: SELV,  nets: ["*"],    ground: "GND"}
+  - {name: EXT,   nets: ["EXT_*"], ground: "EXT_GND"}
+net_domain_overrides: {}       # net -> domain, so domains are never guessed from names
+spacing_mm:                    # pair of domains -> creepage / clearance
+  MAINS-SELV: {creepage: 8.0, clearance: 6.4, slot_width: 2.0}
+  MAINS-MAINS_phase_to_phase: {clearance: 3.0}
+  MAINS-PLATE: {creepage: 5.5, clearance: 5.0}
+  SELV-EXT: {creepage: 0.0, clearance: 0.0}   # set from the isolator rating
+barrier_parts: []              # parts allowed to straddle a barrier (isolators, transformers, the power module)
+locked_parts: []               # never moved by any later script
+input_order: ["terminal", "fuse", "MOV", "power module"]
+certified_parts_csv: "certification_list.csv"   # part, standard, file number, source URL

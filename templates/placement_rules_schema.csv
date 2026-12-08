@@ -1,0 +1,6 @@
+"ref","value","fitted","block","owner_part","owner_pins","nets","kind","max_mm","measured_mm","status","locked","rule_text"
+"C_U1_1","100n","yes","MCU","U1","12","3V3 GND","decoupling_hf","2.0","","","","0.1 uF at U1 pin 12, rail pad toward the pin, GND pad to a via"
+"C_Y1_1","12p","yes","MCU","Y1","1","XTAL_IN GND","crystal_load","2.0","","","","At the crystal pad, mirrored with C_Y1_2, equal gaps"
+"R_AA1P","1k","yes","Metering","U_AFE1","5","IN1P","signal_chain","5.0","","","","Straight from the connector pin to the AFE pin, mirrored with its N partner"
+"D_ESD1","ESD array","yes","Service","J_SVC1","2 3","D- D+","connector_protection","5.0","","","","First part after the connector pins"
+"R_TIE1","0R","yes","Metering","U_AFE1","edge facing MCU","GND GNDA","expert","4.0","","","","The only GND-GNDA tie, under the AFE's digital edge"

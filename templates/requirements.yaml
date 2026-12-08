@@ -1,0 +1,33 @@
+# requirements.yaml: first file of every job. Every later phase reads it.
+project:
+  name: ""            # internal name, no client name if under NDA
+  confidentiality: "NDA"   # NDA | open | client-consent-for-cloud-tools
+  ecad_tool: "KiCad"
+  deliver_format: "KiCad 10.0"   # client's KiCad version; work may be newer, then downgrade
+hard_rules:          # forbidden or mandatory, from brief/spec/contract
+  - ""               # e.g. "no RF radios on board", "fiber-only network egress"
+safety:
+  mains_on_board: false
+  target_standard: ""      # e.g. "IEC/UL 61010-1"
+  overvoltage_category: "" # e.g. "III"
+  pollution_degree: ""
+  certification_in_scope: false   # "designed with intent" vs "certified"
+envelope:
+  board_max_mm: [0, 0]
+  layers: 4
+  assembly_sides: "top"    # top | both | top + bottom passives only
+  enclosure: ""            # material, size, openings
+interfaces:            # one entry per external connection
+  - {name: "", type: "", edge: "", notes: ""}
+blocks:                # functional blocks, in signal-flow order
+  - {name: "", main_part: "", notes: ""}
+deliverables:
+  - "native source files"
+  - "Gerber + NC drill"
+  - "pick-and-place (centroid)"
+  - "BOM with verified MPNs"
+  - "3D STEP"
+contradictions:        # found by reading brief, spec and contract against each other
+  - {where: "", says: "", vs: "", resolved_by: "", status: "open"}
+human_gates:           # who approves what
+  - {gate: "scope + price", who: "client"}

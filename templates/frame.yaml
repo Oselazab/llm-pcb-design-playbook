@@ -1,0 +1,21 @@
+# frame.yaml: board frame. Placement and routing read it; nothing hard-codes these numbers.
+outline_mm: {x0: 0, y0: 0, w: 130, h: 130}
+stackup: {layers: 4, F.Cu: "signals + parts", In1.Cu: "GND (one analog island allowed)", In2.Cu: "power", B.Cu: "signals", fab_stackup: ""}
+bands:          # domain bands, board-local mm, y grows downward
+  - {domain: MAINS, y: [0, 42.6]}
+  - {domain: MAINS_BARRIER, y: [42.6, 50.6], keepout: true}
+  - {domain: SELV, y: [50.6, 100.6]}
+  - {domain: EXT_BARRIER, y: [100.6, 107.4], keepout: true}
+  - {domain: EXT, y: [107.4, 130]}
+slots: []       # Edge.Cuts rectangles under barrier parts
+holes:          # mounting holes; plated or not, which net (none = no copper)
+  - {ref: MH1, at: [0, 0], d: 3.2, plated: false}
+edges:          # what the enclosure needs on each edge
+  top: []
+  left: []
+  right: []
+  bottom: []
+  lid: []       # optical windows, LEDs to be seen
+heat_side: "right"
+sensing_side: "left"
+locked_groups: ["SAFETY_FIXED", "MECH_FIXED"]
