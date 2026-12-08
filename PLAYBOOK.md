@@ -1,6 +1,6 @@
 # LLM PCB design playbook
 
-Version 1, December 2026.
+Version 1.1, December 2026. See `CHANGELOG.md`.
 
 This playbook describes a process for designing a PCB with an LLM's help, in KiCad, from the brief to fabrication files. It comes from one completed board. That board had the following:
 
@@ -28,6 +28,8 @@ Each section separates three kinds of statement:
 5. **Uncertainty is written down.** Every automated step writes a CHANGES note and an UNCERTAIN list. Each UNCERTAIN item is OPEN, ASSUMED or CHECKED, with how to close it.
 6. **A human approves anything that changes the goal or can't be undone.** That covers scope, part options, safety class, board size and sides, enclosure-driven placement, the start of routing, and every client message.
 
+Two human roles appear throughout. The **owner** is the engineer running the process and directing the LLM. The **client** is whoever the board is for. On a personal project they are the same person.
+
 ---
 
 ## 2. Phases
@@ -52,7 +54,7 @@ Each section separates three kinds of statement:
 
 - **Goal:** a BOM in which every line is real, in stock, correctly rated and sourced.
 - **Outputs:** BOM revisions (Rev A, B, ...), one verification file per block, a component-certification CSV, and client summaries (PDF and spreadsheet).
-- **Method:** the verification prompt in `templates/bom_verification_prompt.md`. Every value comes from a page opened in that session, with its URL. Anything not confirmed is written `UNVERIFIED`. Each line gets one exact orderable MPN or `NOT SELECTED`. Prices carry the distributor and the date. The CSV columns are fixed.
+- **Method:** the verification prompt in `prompts/02b_bom_verification.md`. Every value comes from a page opened in that session, with its URL. Anything not confirmed is written `UNVERIFIED`. Each line gets one exact orderable MPN or `NOT SELECTED`. Prices carry the distributor and the date. The CSV columns are fixed.
 - **Observed catches:**
   - a fuse rated below the supply's maximum voltage;
   - a multiplexed ADC too slow for several AC current channels, replaced by a metering IC;
@@ -177,7 +179,7 @@ DRC checks overlap and clearance, not intent, so it passed. The autorouter then 
     6. signal-chain parts in schematic order;
     7. bulk caps, pull-ups, straps, LEDs and test points;
     8. DNP parts last.
-6. **Board-wide rules that no per-part rule overrides:**
+6. **Board-wide rules that no per-part rule overrides** (full list in `templates/board_wide_rules.md`):
     - one domain per part;
     - one unbroken ground plane, with a single analog island and a single tie point;
     - high-speed nets over unbroken plane;
@@ -217,7 +219,7 @@ DRC checks overlap and clearance, not intent, so it passed. The autorouter then 
 **Problems inside stage D:**
 - The first repair pass took more than 25 minutes; a spatial grid cut it to about 5.
 - A bug placed caps inside a connector cage outline. DRC caught it.
-- Part domains were guessed from net-name patterns, which mis-sorted 3 parts. Store each net's domain as data instead.
+- Part domains were guessed from net-name patterns, which mis-sorted 3 parts. Store each net's domain as data instead (`nets.csv`).
 - Tall parts were found by name pattern rather than by 3D height.
 
 ### Phase 9. Routing and DRC
@@ -265,6 +267,7 @@ DRC checks overlap and clearance, not intent, so it passed. The autorouter then 
   - `VERSIONS.md` has one row per version.
   - Each version folder has `CHANGES_v<n>.md` and a fitted-BOM CSV. Placement versions also have `UNCERTAIN_v<n>.md`.
 - **Format:** work in KiCad nightly if needed. Deliver with `kicad-cli project downgrade --target <client version>`, and check the file header.
+- **Silkscreen before release:** upright references clear of pads, small passives' references on F.Fab, pin-1 marks visible, and on mains boards a barrier line, hazard symbol and warning text (`silk.py`, `mains_silk.py`).
 - **Delivery script:** stage the project in the client's KiCad version, then Gerbers, drill, pick-and-place, BOM, STEP and the schematic PDF.
 - **Handover rules:**
   - start every step from the human's latest saved board;
@@ -307,7 +310,7 @@ DRC checks overlap and clearance, not intent, so it passed. The autorouter then 
 | Custom rules ignored by the router or overwritten | Tool behaviour | A script re-applies the rules; temporary netclasses while routing |
 | Version drift between sessions and the PC | Several editors at once | One writer per version; copy in before working; a versions table |
 | Slow or stuck automated passes | Naive search | Time-box each step; report the best result so far |
-| Domain guessed from net names | Regex heuristic | Store each net's domain in the safety file |
+| Domain guessed from net names | Regex heuristic | Store each net's domain in `nets.csv` |
 
 ## 5. Deterministic or judgment
 
@@ -347,20 +350,44 @@ Sources:
 
 ### 6.2 Recommended standard: "the LLM writes data, scripts act, checks gate"
 
-1. **Data files:** `requirements.yaml`, `safety_rules.yaml`, `frame.yaml`, `bom.csv` (with evidence URLs), `pinmap_verified.csv`, `footprints.csv`, `placement_rules.csv`, `routing_order.yaml`, `decisions.md`. Any model can pick these up and continue.
-2. **Script library:** KiCad, `kicad-cli` and Python, written against the IPC API (`kicad-python`) rather than SWIG. Direct s-expression edits are kept for safe text-level jobs only. `scripts_catalog.csv` lists the functions needed.
-3. **The gate runner:** each gate writes a short report, which the LLM reads instead of the board itself.
+1. **Data files.** Each has a starting file in `templates/`; copy the folder into a new project and fill it in.
 
-   | Gate | Pass condition |
-   | --- | --- |
-   | ERC | 0 errors |
-   | Pin/pad sync | 0 mismatches |
-   | Footprint VERIFY flags | 0 |
-   | Placement rules report | Parts past their limit within the accepted list |
-   | DRC | 0 errors |
-   | Unrouted | 0 |
-   | Creepage | Passes (when there is a mains section) |
-4. **Prompts written as contracts on the output:** fixed columns, allowed status words, "UNVERIFIED instead of guessing", one task per prompt, and the input files named. A thin adapter maps actions such as "read board", "run DRC" and "place parts" onto whatever tools a given model has.
+   | File | Phase | What it holds |
+   | --- | --- | --- |
+   | `requirements.yaml` | 0 | Scope, hard rules, envelope, interfaces, deliverables, contradictions |
+   | `plan.md` | 0 | Inputs read, watch-outs, phase status, activity log |
+   | `options_sheet.md` | 1 | Choices for the client to sign |
+   | `bom.csv` | 2 | The BOM, with evidence URLs and fixed status words |
+   | `safety_rules.yaml` | 3 | Domains, spacing, barrier and locked parts |
+   | `certification_list.csv` | 3 | Listing file per safety-relevant part |
+   | `nets.csv` | 3-4 | Every net's domain and role (never guessed from its name) |
+   | `pinmap_verified.csv` | 4-5 | Each IC's pin map, checked against a named datasheet page |
+   | `DESIGN_NOTES.md`, `REVISION_LOG.md` | 4-5 | Deviations, GPIO map, review findings and their status |
+   | `footprints.csv` | 6 | Source, pad count, body, height, VERIFIED or VERIFY |
+   | `frame.yaml` | 7 | Outline, stackup, domain bands, edges, holes |
+   | `placement_rule_kinds.csv` | 8 | Rule kinds, limits and placement order |
+   | `placement_rules.csv` | 8 | One row per part: owner, pins, kind, limit, measured, status |
+   | `placement_overrides.csv` | 8 | What the netlist can't tell, by hand, with reasons |
+   | `placement_accepted.csv` | 8 | Approved misses, with reasons |
+   | `routing_order.yaml` | 9 | Netclasses, routing order, time box, extra DRC rules |
+   | `decisions_log.md` | all | Every owner or client decision |
+   | `VERSIONS.md`, `CHANGES_v<n>.md`, `UNCERTAIN_v<n>.md` | 8-10 | Version table and per-version notes |
+
+2. **Script library:** KiCad, `kicad-cli` and Python, written against the IPC API (`kicad-python`) rather than SWIG. Direct s-expression edits are kept for safe text-level jobs only. `scripts_catalog.csv` lists the functions needed and which ones `tools/pcbgate` already provides.
+3. **The gate runner** (`tools/pcbgate`, see `tools/README.md`): each gate writes a short report, which the LLM reads instead of the board itself. A gate that cannot run reports SKIP, and SKIP never counts as a pass.
+
+   | Gate | Pass condition | How it is checked |
+   | --- | --- | --- |
+   | data | 0 problems | Data files agree: bands contiguous, barrier widths at least the creepage, envelope, layers, holes, CSV headers |
+   | ERC | 0 errors | `kicad-cli sch erc` |
+   | Pin/pad sync | 0 mismatches | `kicad-cli pcb drc --schematic-parity` |
+   | Footprints | 0 not VERIFIED | `footprints.csv` against the board: status, pad count, symbol pin count, source, body, height |
+   | Domains | 0 parts outside their band | Pad nets through `nets.csv` against `frame.yaml` bands; only barrier parts may span two domains |
+   | Placement | Parts past their limit within the accepted list | `placement_rules.csv` measured on the board |
+   | Safety rules | `.kicad_dru` matches the data | Regenerated from `safety_rules.yaml`, so an overwrite by Board Setup is caught |
+   | DRC | 0 errors | `kicad-cli pcb drc`, which also applies the creepage and clearance rules |
+   | Unrouted | 0 | Same DRC run |
+4. **Prompts written as contracts on the output** (`prompts/`, one per phase): fixed columns, allowed status words, "UNVERIFIED instead of guessing", one task per prompt, and the input files named. A thin adapter maps actions such as "read board", "run DRC" and "place parts" onto whatever tools a given model has.
 5. **An open autorouter only for the slow nets.** Use it after the placement gate passes and after the critical nets are routed by rule or by hand.
 
 ### 6.3 Where paid or cloud tools fit
@@ -370,8 +397,10 @@ Sources:
 
 ### 6.4 Work left to turn this into a skill or plugin
 
-1. Move every board-specific constant (band coordinates, net-name patterns, part names) into the data files.
-2. Port the scripts to one API.
-3. Write the gate runner.
-4. Write one prompt per phase from the templates.
-5. Test the whole flow on a small board before using it on a large one.
+| # | Item | State (v1.1) |
+| --- | --- | --- |
+| 1 | Move every board-specific constant into the data files | Done for the templates: bands, spacing, net domains, overrides, routing order and extra DRC rules are data. The original scripts still need porting |
+| 2 | Port the scripts to one API | Open. `tools/pcbgate` reads boards from the file and calls `kicad-cli`; the placer, optimiser and routing scripts are still to be rebuilt against `kicad-python` |
+| 3 | Write the gate runner | Done: `tools/pcbgate`, with tests |
+| 4 | Write one prompt per phase | Done: `prompts/` |
+| 5 | Test the whole flow on a small board | Partly done: `examples/small_board` runs the data, footprint, domain and placement gates on a small fixture board. A full run with ERC and DRC needs a real KiCad project and `kicad-cli` |

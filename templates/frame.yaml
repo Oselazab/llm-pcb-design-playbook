@@ -1,15 +1,18 @@
 # frame.yaml: board frame. Placement and routing read it; nothing hard-codes these numbers.
+# EXAMPLE values from the source board (130 x 130 mm, mains + SELV + external port). Replace them.
+# Barrier band widths must be at least the creepage in safety_rules.yaml for the two domains
+# either side; `pcbgate lint` checks this. Board-local mm: (0, 0) is the outline's top-left corner, y grows downward.
 outline_mm: {x0: 0, y0: 0, w: 130, h: 130}
 stackup: {layers: 4, F.Cu: "signals + parts", In1.Cu: "GND (one analog island allowed)", In2.Cu: "power", B.Cu: "signals", fab_stackup: ""}
-bands:          # domain bands, board-local mm, y grows downward
+bands:          # domain bands, contiguous, top to bottom, covering the whole outline
   - {domain: MAINS, y: [0, 42.6]}
-  - {domain: MAINS_BARRIER, y: [42.6, 50.6], keepout: true}
+  - {domain: MAINS_BARRIER, y: [42.6, 50.6], keepout: true}   # 8.0 mm = MAINS-SELV creepage
   - {domain: SELV, y: [50.6, 100.6]}
-  - {domain: EXT_BARRIER, y: [100.6, 107.4], keepout: true}
+  - {domain: EXT_BARRIER, y: [100.6, 107.4], keepout: true}   # 6.8 mm; set SELV-EXT spacing in safety_rules.yaml to match
   - {domain: EXT, y: [107.4, 130]}
-slots: []       # Edge.Cuts rectangles under barrier parts
+slots: []       # Edge.Cuts rectangles under barrier parts: {at: [x, y], w: , h: }
 holes:          # mounting holes; plated or not, which net (none = no copper)
-  - {ref: MH1, at: [0, 0], d: 3.2, plated: false}
+  - {ref: MH1, at: [4, 4], d: 3.2, plated: false}
 edges:          # what the enclosure needs on each edge
   top: []
   left: []

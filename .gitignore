@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+# per-project gate output; the example's report is kept on purpose
+reports/
+!examples/small_board/reports/
+*-backups/
+*.kicad_prl
+fp-info-cache

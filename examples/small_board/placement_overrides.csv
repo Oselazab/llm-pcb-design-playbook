@@ -1,0 +1,7 @@
+"ref","owner_part","owner_pins","kind","rule_text"
+"C1","U1","1 3","decoupling_mid","LDO input cap, at VIN/EN"
+"C2","U1","5","decoupling_mid","LDO output cap, at VOUT"
+"C3","U2","1","decoupling_hf","100 nF at MCU VDD pin 1"
+"C4","U2","11","decoupling_hf","100 nF at MCU VDD pin 11"
+"C7","U3","5","decoupling_hf","100 nF at sensor VDD"
+"R1","U3","1","pullup_strap","I2C pull-up near the sensor"

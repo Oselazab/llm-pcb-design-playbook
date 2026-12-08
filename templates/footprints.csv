@@ -1,0 +1,3 @@
+"footprint","pad_count","symbol_pin_count","source_doc","source_page","body_outline","height_mm","status","notes"
+"Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm","49","49","KiCad stock library","","yes","0.9","VERIFIED","stock footprints cite the library, no page needed"
+"Project:MODULE_35x23","24","24","module datasheet rev C","page 18, figure 7","yes","4.5","VERIFY","placeholder: VERIFY blocks fab export until the drawing is checked"

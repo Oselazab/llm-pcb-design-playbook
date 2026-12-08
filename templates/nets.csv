@@ -1,0 +1,5 @@
+"net","domain","role","notes"
+"GND","SELV","ground","role is one of: ground, supply, switch, signal, high_speed, analog"
+"+3V3","SELV","supply",""
+"AC_L","MAINS","supply",""
+"SW_BUCK1","SELV","switch","switch node: the inductor on it gets the switch_inductor rule"
