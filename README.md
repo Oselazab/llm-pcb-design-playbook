@@ -19,6 +19,7 @@ Status: v1.2. Process documentation, templates, one prompt per phase, a gate run
 | `prompts/` | One prompt per phase, written as a contract on its output |
 | `tools/pcbgate/` | The gate runner: data lint, placement rules table, placement, footprint, domain and safety-rule gates, ERC and DRC through `kicad-cli` |
 | `router/` | External grid router for KiCad boards: geometry export, strip plan, pin-exit planner, PathFinder negotiated-congestion routing on the GPU (cupy) or sequential maze routing on the CPU, exact clearance gate, write-back and DRC. See `router/README.md` and `router/PROTOCOL.md` |
+| `docs/routing_tools_review.md` | How the playbook compares with Freerouting, DeepPCB, Quilter, Flux, EasyEDA, KiCad, Altium, Cadence and Siemens, and what to integrate next |
 | `examples/small_board/` | A worked example on a small 2-layer board, with two planted mistakes the gates catch |
 | `tests/` | Tests for `pcbgate` and the fixture boards |
 
