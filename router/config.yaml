@@ -1,0 +1,60 @@
+# Router configuration: every board-specific constant lives here.
+# Values marked PLACEHOLDER must be set for your board before running anything.
+# Values are JSON literals (numbers, "strings", [lists]) so the file also loads without PyYAML.
+
+paths:
+  board: "my_board.kicad_pcb"            # PLACEHOLDER: the board the result is written back to
+  kicad_pro: "my_board.kicad_pro"        # PLACEHOLDER: net classes are read from here
+  kicad_dru: "my_board.kicad_dru"        # PLACEHOLDER: custom rules (track-width minimums by net name)
+
+board:
+  bbox: [0.0, 0.0, 100.0, 100.0]         # PLACEHOLDER: raster window X0, Y0, X1, Y1 in mm; must cover the board outline
+  edge_keepout_mm: 0.3                   # raster border kept free of copper
+  copper_layers: ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]   # PLACEHOLDER: the stackup's copper layers
+  route_layers: ["F.Cu", "In2.Cu", "B.Cu"]              # PLACEHOLDER: layers the routers may use (inner plane layers left out)
+
+via:
+  d: 0.45                                # via pad diameter, mm (fab-dependent default)
+  drill: 0.25                            # via drill, mm
+
+clearance:
+  base_mm: 0.1                           # default class clearance; other nets' copper is inflated by (their clearance - base)
+
+nets:
+  # Nets the routers never touch (planes, mains, high voltage, hand-routed power). Python regex.
+  fixed_regex: "^(GND|PLANE_NET_A|PLANE_NET_B)$|MAINS_|HV_"          # PLACEHOLDER
+  # Plane nets whose fan-out vias exit_plan may move (each needs a fill on an inner layer).
+  plane_nets: ["GND", "PLANE_NET_A"]                                 # PLACEHOLDER
+  ground_nets: ["GND"]                                               # PLACEHOLDER: ground net(s); a part's other pad is its IC-side pad
+
+classes:
+  routable: ["Default", "CLASS_FAST_BUS", "CLASS_CLOCK"]  # PLACEHOLDER: net classes strip_plan strips and re-routes
+  hard: ["PWR", "HV"]                                      # PLACEHOLDER: classes whose copper is never ripped up
+  hard_min_width_mm: 0.29                                  # tracks at least this wide are never ripped up
+
+domains:
+  area_prefix: "DOM_"                    # rule areas with this name prefix are domain markers, not keepouts
+  route_domain: "DOM_LOW_VOLTAGE"        # PLACEHOLDER: domain area the re-placed parts must stay inside
+  hard_band_axis: "y"                    # nets with copper in this band count as fixed (e.g. a mains strip)
+  hard_band_below: -1.0                  # PLACEHOLDER: coordinate; copper below it marks the net fixed (-1 = off)
+
+exit_plan:
+  ics: ["IC_FINE_PITCH_1", "IC_FINE_PITCH_2"]   # PLACEHOLDER: references of the fine-pitch ICs to exit-plan
+  stub_w: 0.10                           # exit stub width, mm
+  rings: 4                               # candidate via rings outside the pin row
+  ring_step: 0.25                        # mm between candidate sites
+  plane_radius: 1.5                      # mm: plane pins get a via within this distance of the pad end
+  ic_zone_mm: 3.0                        # movable plane fan-out must lie within this distance of an IC
+
+cap_replace:
+  ic: "IC_FINE_PITCH_1"                  # PLACEHOLDER: IC whose pin-exit ring is to be cleared
+  parts: ["C_PLACEHOLDER_1", "R_PLACEHOLDER_1"]   # PLACEHOLDER: bottom-side parts to move out of the ring
+  ring: 2.5                              # mm beyond the pin tips kept free on both layers
+  inner_margin: 0.3                      # mm inside the pin inner ends for "under the body" placement
+  pin_len: 0.65                          # PLACEHOLDER: pad length of the IC's pins, mm
+  grid: 0.25
+  search: 7.0                            # mm around the IC searched for sites
+  cy: 0.25                               # courtyard margin around pads, mm
+  clr: 0.2                               # courtyard / via clearance to everything, mm
+  edge: 3.0                              # mm from the domain / board edge
+  via_gap: 0.12                          # pad-edge to via-edge gap of the new pad vias, mm

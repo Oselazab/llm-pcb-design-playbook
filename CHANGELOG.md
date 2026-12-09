@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2 (2026-12-09)
+
+- Added `router/`, an external grid router for KiCad boards with all board constants in `config.yaml`: geometry export, strip plan, pin-exit planner, PathFinder negotiated congestion on the GPU, sequential maze routers, exact clearance gate, pcbnew/IPC write-back, and `PROTOCOL.md` (the routing steps and their gates) and `RESULTS.md` (measured speed and completion).
+- Added the CC BY-NC-SA 4.0 `LICENSE`.
+
 ## v1.1 (2026-12-08)
 
 Review fixes and the first tooling.

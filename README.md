@@ -2,7 +2,7 @@
 
 A model-agnostic process for designing a printed circuit board with the help of an LLM, from the brief to fabrication files. It is distilled from a real, completed board of high complexity (mains-powered, 4 layers, about 500 parts, isolated domains, precision analog, a 50 MHz bus and a fine-pitch QFN MCU). All client, product and part details have been removed.
 
-Status: v1.1. Process documentation, templates, one prompt per phase, and a gate runner (`tools/pcbgate`) with tests. The placement and routing scripts are described in `scripts_catalog.csv` but not yet rebuilt. This is not yet a skill or plugin.
+Status: v1.2. Process documentation, templates, one prompt per phase, a gate runner (`tools/pcbgate`) with tests, and an external GPU router for KiCad boards (`router/`). The placement scripts are described in `scripts_catalog.csv` but not yet rebuilt. This is not yet a skill or plugin.
 
 ## The one-line idea
 
@@ -18,6 +18,7 @@ Status: v1.1. Process documentation, templates, one prompt per phase, and a gate
 | `templates/` | Starting data files for a new board (list in `PLAYBOOK.md` section 6.2) |
 | `prompts/` | One prompt per phase, written as a contract on its output |
 | `tools/pcbgate/` | The gate runner: data lint, placement rules table, placement, footprint, domain and safety-rule gates, ERC and DRC through `kicad-cli` |
+| `router/` | External grid router for KiCad boards: geometry export, strip plan, pin-exit planner, PathFinder negotiated-congestion routing on the GPU (cupy) or sequential maze routing on the CPU, exact clearance gate, write-back and DRC. See `router/README.md` and `router/PROTOCOL.md` |
 | `examples/small_board/` | A worked example on a small 2-layer board, with two planted mistakes the gates catch |
 | `tests/` | Tests for `pcbgate` and the fixture boards |
 
