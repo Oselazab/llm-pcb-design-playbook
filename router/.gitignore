@@ -1,0 +1,7 @@
+*.json
+!plan_example.json
+__pycache__/
+runs/
+inputs/
+*.kicad_pcb
+*.kicad_pro

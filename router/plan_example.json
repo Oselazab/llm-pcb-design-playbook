@@ -1,0 +1,17 @@
+{
+  "nets": [{"net": "NET_PLACEHOLDER", "w": 0.1, "clr": 0.1}],
+  "res": 0.05,
+  "via_cost_mm": 1.0,
+  "margin_mm": 4,
+  "rip_penalty": 40,
+  "rounds": 2,
+  "depth": 1,
+  "budget": 4,
+  "layers": ["F.Cu", "In2.Cu", "B.Cu"],
+  "base_clr": 0.1,
+  "inner_pen": 1.0,
+  "pf_iters": 30,
+  "pro": "my_board.kicad_pro",
+  "dru": "my_board.kicad_dru",
+  "reserve": ""
+}
