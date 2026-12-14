@@ -1,0 +1,7 @@
+numpy
+scipy
+shapely>=2
+pillow
+numba          # fastroute3L / fastroute4 (CPU search)
+cupy-cuda12x   # GPU routers (pick the build matching your CUDA)
+pyyaml         # optional; rcfg.py has a built-in reader

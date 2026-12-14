@@ -65,8 +65,8 @@ def run(data_dir, pcb=None, sch=None, cli=None, out_dir=None, only=None) -> list
         try:
             viol, unconn, parity = kicad.drc_split(kicad.drc(cli, pcb))
         except Exception as e:  # noqa: BLE001
-            viol = [{"description": f"kicad-cli drc failed: {e}"}]
-            unconn, parity = [], []
+            err = [{"description": f"kicad-cli drc failed: {e}"}]
+            viol, unconn, parity = err, err, err
     for name, cond, items in (("pin_pad_sync", "schematic/board mismatches = 0", parity),
                               ("drc", "DRC errors (excluding unrouted) = 0", viol),
                               ("unrouted", "unrouted connections = 0", unconn)):
@@ -97,7 +97,7 @@ def run(data_dir, pcb=None, sch=None, cli=None, out_dir=None, only=None) -> list
     if brd and (d / "placement_rules.csv").exists():
         rows = placement.measure(brd, read_csv(d / "placement_rules.csv"), placement.load_accepted(d))
         write_csv(out / "placement_check.csv", rows, placement.FIELDS)
-        bad = [r for r in rows if r["status"] in ("PAST_LIMIT", "MISSING")]
+        bad = [r for r in rows if r["status"] in ("PAST_LIMIT", "MISSING", "NEEDS_OVERRIDE")]
         manual = [r for r in rows if r["status"] == "MANUAL"]
         g.status, g.value = ("PASS" if not bad else "FAIL"), str(len(bad))
         g.details = [f"{r['ref']}: {r['status']} {r.get('measured_mm', '')} mm > {r.get('max_mm')} mm to "

@@ -3,6 +3,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +56,8 @@ class CapValues(unittest.TestCase):
         self.assertAlmostEqual(placement.cap_farads("0.1uF"), 100e-9)
         self.assertAlmostEqual(placement.cap_farads("4u7"), 4.7e-6)
         self.assertAlmostEqual(placement.cap_farads("22 µF 25V"), 22e-6)
+        self.assertAlmostEqual(placement.cap_farads("1F"), 1.0)
+        self.assertIsNone(placement.cap_farads("4.7u5"))
         self.assertIsNone(placement.cap_farads("4k7"))
 
 
@@ -81,6 +84,22 @@ class Placement(unittest.TestCase):
         self.assertEqual(got["C3"]["measured_mm"], "1.00")
         got = {r["ref"]: r for r in placement.measure(self.b, rows, {"C4"})}
         self.assertEqual(got["C4"]["status"], "ACCEPTED")
+
+    def test_unresolved_override_fails_placement_gate(self):
+        rows = placement.generate(self.b, self.nets, self.kinds, [])
+        measured = {r["ref"]: r for r in placement.measure(self.b, rows, set())}
+        self.assertEqual(measured["C4"]["status"], "NEEDS_OVERRIDE")
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t) / "data"
+            shutil.copytree(EX, d)
+            (d / "placement_rules.csv").unlink(missing_ok=True)
+            from pcbgate.data import write_csv
+            write_csv(d / "placement_rules.csv", rows, placement.FIELDS)
+            pcb = Path(t) / "board.kicad_pcb"
+            shutil.copy(SENSOR, pcb)
+            res = {g.name: g for g in gates.run(d, pcb=str(pcb), out_dir=t, cli="")}
+            self.assertEqual(res["placement"].status, "FAIL")
+            self.assertTrue(any("C4: NEEDS_OVERRIDE" in det for det in res["placement"].details))
 
 
 class Footprints(unittest.TestCase):
@@ -127,6 +146,35 @@ class MainsDomains(unittest.TestCase):
         self.assertIn("# skipped MAINS-PLATE", text)
         self.assertEqual(rules.digest(text), rules.digest(text + "\n\n"))
 
+    def test_build_fab_dru_uses_local_default(self):
+        txt = rules.build_fab_dru()
+        self.assertIn("track_width (min 0.3mm)", txt)
+        self.assertIn("via_diameter (min 1.4mm)", txt)
+        self.assertIn("via_drill (min 0.6mm)", txt)
+        self.assertIn("edge_clearance (min 0.5mm)", txt)
+
+    def test_nonzero_origin_and_unmapped_net(self):
+        safety = read_yaml(MAINS_DATA / "safety_rules.yaml")
+        frame = read_yaml(MAINS_DATA / "frame.yaml")
+        frame["outline_mm"]["y0"] = 50.0
+        for b in frame["bands"]:
+            b["y"] = [b["y"][0] + 50.0, b["y"][1] + 50.0]
+        brd = board.load(MAINS_PCB)
+        brd.outline = (brd.outline[0], brd.outline[1] + 50.0, brd.outline[2], brd.outline[3] + 50.0)
+        for fp in brd.footprints:
+            for p in fp.pads:
+                p.y += 50.0
+        probs = domains.check(brd, frame, safety, load_nets(MAINS_DATA, safety))
+        self.assertEqual(len(probs), 1, probs)
+        self.assertIn("R9", probs[0])
+
+        r9 = brd.by_ref()["R9"]
+        for p in r9.pads:
+            p.net = "UNMAPPED_NET_XYZ"
+        from pcbgate.data import NetTable
+        probs2 = domains.check(brd, frame, safety, NetTable([], {}))
+        self.assertTrue(any("UNMAPPED_NET_XYZ" in p for p in probs2), probs2)
+
 
 class Runner(unittest.TestCase):
     def test_mains_gates(self):
@@ -142,6 +190,17 @@ class Runner(unittest.TestCase):
             self.assertEqual(res["safety_rules"].status, "PASS")
             self.assertEqual(res["drc"].status, "SKIP")  # SKIP is never a pass
             self.assertTrue((Path(t) / "gates.md").exists())
+
+    def test_drc_exception_fails_all_drc_gates(self):
+        with tempfile.TemporaryDirectory() as t:
+            pcb = Path(t) / "mains_mini.kicad_pcb"
+            shutil.copy(MAINS_PCB, pcb)
+            with patch("pcbgate.kicad.find_cli", return_value="kicad-cli"), \
+                 patch("pcbgate.kicad.drc", side_effect=RuntimeError("boom")):
+                res = {g.name: g for g in gates.run(MAINS_DATA, pcb=str(pcb), out_dir=t)}
+                self.assertEqual(res["drc"].status, "FAIL")
+                self.assertEqual(res["pin_pad_sync"].status, "FAIL")
+                self.assertEqual(res["unrouted"].status, "FAIL")
 
 
 if __name__ == "__main__":

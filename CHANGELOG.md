@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.2.1 (2026-12-14)
+
+- Added variable fab DRC profile support: bundled local fab DRC as `templates/fab_drc_default.json`, added `router/fab_drc.py` (supporting EasyEDA Pro DRC JSONs and flat overrides via `paths.fab_drc` / `ROUTER_FAB_DRC`), wired defaults into `router/rcfg.py` and `router/config.yaml`, and added `build_fab_dru()` in `tools/pcbgate/rules.py`.
+- Upgraded `router/pathfinder_gpu_fast.py` for higher completion: added HV layer direction bias (`layer_dirs`, `wrong_way_pen`), progressive search-window expansion, transactional cluster rip-up legalization, and `_heatmap.json` congestion export.
+- Added `router/nudge_parts.py` (heatmap-driven passive nudger obeying `placement_rules.csv` `max_mm`), `router/pin_swap.py` (pre-routing swappable GPIO/bus crossing optimizer), and `router/benchmark_boardrepo.py` (multi-board strip-and-reroute benchmark against `boardrepo.com` public KiCad repos).
+- Fixed silent-pass bugs in `tools/pcbgate`:
+  - `placement.py`: preserve unresolved `NEEDS_OVERRIDE` status in `measure()`, handle unitless Farads (`1F`) and malformed decimals (`4.7u5`) safely in `cap_farads()`, and avoid defaulting unknown cap values to `decoupling_hf`.
+  - `gates.py`: fail `placement` on `NEEDS_OVERRIDE` rows; fail `pin_pad_sync` and `unrouted` (instead of reporting `PASS`) when `kicad-cli drc` raises an exception.
+  - `domains.py`: align `board.outline` y-origin with `lint.py` (`y0 != 0`) and report parts whose nets are missing from `nets.csv`.
+- Fixed `router/check_clearance.py` and `router/strip_plan.py`:
+  - Replaced hardcoded `0.5 mm` STRtree query buffer with dynamic `max_clr`, enforced `pad_clr_overrides` and `fills`, and dropped exit stubs/vias of failed nets in `gated_out.json`.
+  - Broadened `.kicad_dru` net extraction in `strip_plan.py` to match both `A.NetName` and `B.NetName`.
+- Added `router/smooth_routes.py`: clearance-gated 2nd-pass trace smoother (`--mode auto|45|arc`) converting grid staircases into 45-degree octilinear bends or smooth curved fillets.
+- Removed stale duplicate files (`templates/bom_verification_prompt.md`, `templates/placement_rules_schema.csv`, `router/README_router.md`), synced `PLAYBOOK.md` and `router/` docs, and added unit tests in `tests/test_pcbgate.py` and `tests/test_router.py`.
+
+## v1.2 (2026-12-09)
+
+- Added `router/`, an external grid router for KiCad boards with all board constants in `config.yaml`: geometry export, strip plan, pin-exit planner, PathFinder negotiated congestion on the GPU, sequential maze routers, exact clearance gate, pcbnew/IPC write-back, and `PROTOCOL.md` (the routing steps and their gates) and `RESULTS.md` (measured speed and completion).
+- Added the CC BY-NC-SA 4.0 `LICENSE`.
+
 ## v1.1 (2026-12-08)
 
 Review fixes and the first tooling.
