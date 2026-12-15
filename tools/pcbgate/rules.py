@@ -41,14 +41,37 @@ def build(safety: dict, extra: str = "") -> str:
     return "\n".join(out) + "\n"
 
 
+def build_fab_dru(fab_drc_path=None) -> str:
+    """Emit KiCad .kicad_dru baseline constraints from a fab DRC JSON (defaults to local fab)."""
+    import sys
+    from pathlib import Path
+    router_dir = str(Path(__file__).resolve().parents[2] / "router")
+    if router_dir not in sys.path:
+        sys.path.insert(0, router_dir)
+    from fab_drc import load_fab_drc
+    fab = load_fab_drc(fab_drc_path)
+    lines = [
+        f"# fab baseline from {Path(fab['source']).name}",
+        f'(rule "fab min track"\n  (constraint track_width (min {fab["track_min_mm"]}mm)))',
+        f'(rule "fab min via"\n  (constraint via_diameter (min {fab["via_d_mm"]}mm))\n  (constraint via_drill (min {fab["via_drill_mm"]}mm)))',
+        f'(rule "fab base clearance"\n  (constraint clearance (min {fab["base_clearance_mm"]}mm)))',
+        f'(rule "fab edge clearance"\n  (constraint edge_clearance (min {fab["edge_keepout_mm"]}mm)))',
+    ]
+    return "\n".join(lines)
+
+
 def build_for(data_dir) -> str:
-    """Safety rules plus routing_order.yaml's extra_dru, as written to the board's .kicad_dru."""
+    """Safety rules plus routing_order.yaml's extra_dru (and optional fab_drc), as written to .kicad_dru."""
     from pathlib import Path
     from .data import read_yaml
     d = Path(data_dir)
     safety = read_yaml(d / "safety_rules.yaml") if (d / "safety_rules.yaml").exists() else {}
     ro = read_yaml(d / "routing_order.yaml") if (d / "routing_order.yaml").exists() else {}
-    return build(safety, ro.get("extra_dru") or "")
+    extra = ro.get("extra_dru") or ""
+    if "fab_drc" in ro and ro["fab_drc"] is not None:
+        fab_block = build_fab_dru(ro["fab_drc"])
+        extra = (fab_block + "\n" + extra).strip()
+    return build(safety, extra)
 
 
 def digest(text: str) -> str:

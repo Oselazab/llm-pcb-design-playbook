@@ -1,6 +1,6 @@
 # LLM PCB design playbook
 
-Version 1.1, December 2026. See `CHANGELOG.md`.
+Version 1.2.1, December 2026. See `CHANGELOG.md`.
 
 This playbook describes a process for designing a PCB with an LLM's help, in KiCad, from the brief to fabrication files. It comes from one completed board. That board had the following:
 
@@ -249,7 +249,7 @@ DRC checks overlap and clearance, not intent, so it passed. The autorouter then 
   - impedance classes set (100 ohm differential, 90 ohm USB);
   - classes for the high-speed buses;
   - a DRC rule for the safety spacing.
-- **Recommendation:** route only after the placement gate passes. Route in a fixed order, and run DRC after each block:
+- **Recommendation:** route only after the placement gate passes. Use the local GPU router pipeline in `router/` (`router/PROTOCOL.md`) for signal nets: optional pre-route `pin_swap.py` -> PathFinder negotiated congestion (`pathfinder_gpu_fast.py` with HV layer bias, progressive window expansion, and cluster rip-up legalization) -> 2nd-pass trace smoothing (`smooth_routes.py`) -> exact Shapely clearance gating (`check_clearance.py`) -> `pcbnew` write-back (`apply_pcbnew.py` — used deliberately for headless local execution alongside `kicad-python` IPC) -> final `kicad-cli pcb drc`. If nets remain open, run `nudge_parts.py` on `_heatmap.json` while obeying `placement_rules.csv`. Fab DRC rules default to `templates/fab_drc_default.json` unless overridden via `fab_drc` in `router/config.yaml` or `routing_order.yaml`. Route in a fixed order, and run DRC after each block:
   1. mains (already fixed);
   2. power loops and plane vias;
   3. fine-pitch escapes;
@@ -397,10 +397,10 @@ Sources:
 
 ### 6.4 Work left to turn this into a skill or plugin
 
-| # | Item | State (v1.1) |
+| # | Item | State (v1.2) |
 | --- | --- | --- |
-| 1 | Move every board-specific constant into the data files | Done for the templates: bands, spacing, net domains, overrides, routing order and extra DRC rules are data. The original scripts still need porting |
-| 2 | Port the scripts to one API | Open. `tools/pcbgate` reads boards from the file and calls `kicad-cli`; the placer, optimiser and routing scripts are still to be rebuilt against `kicad-python` |
+| 1 | Move every board-specific constant into the data files | Done for the templates and router (`router/config.yaml`): bands, spacing, net domains, overrides, routing order and extra DRC rules are data. The original placement scripts still need porting |
+| 2 | Port the scripts to one API | Partly done. `tools/pcbgate` reads boards from the file and calls `kicad-cli`; `router/` provides both `kicad-python` IPC (`export_geom.py`, `apply_fastroute.py`) and headless `pcbnew` (`export_geom_pcbnew.py`, `apply_pcbnew.py`); the placer and optimiser scripts are still to be rebuilt against `kicad-python` |
 | 3 | Write the gate runner | Done: `tools/pcbgate`, with tests |
 | 4 | Write one prompt per phase | Done: `prompts/` |
-| 5 | Test the whole flow on a small board | Partly done: `examples/small_board` runs the data, footprint, domain and placement gates on a small fixture board. A full run with ERC and DRC needs a real KiCad project and `kicad-cli` |
+| 5 | Test the whole flow on a small board | Partly done: `examples/small_board` runs the data, footprint, domain and placement gates on a small fixture board; `router/benchmark_boardrepo.py` benchmarks the router end-to-end against completed KiCad boards from `boardrepo.com` |

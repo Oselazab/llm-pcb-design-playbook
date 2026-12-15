@@ -10,17 +10,22 @@ from .data import NetTable, read_csv
 FIELDS = ["ref", "value", "fitted", "block", "owner_part", "owner_pins", "nets", "kind",
           "max_mm", "measured_mm", "status", "locked", "rule_text"]
 
-_UNIT = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "m": 1e-3}
+_UNIT = {"": 1.0, "p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "m": 1e-3}
 
 
 def cap_farads(value: str) -> float | None:
-    """'100n', '0.1uF', '4u7', '22 µF 25V' -> farads. None if not a capacitance."""
+    """'100n', '0.1uF', '4u7', '22 µF 25V', '1F' -> farads. None if not a capacitance."""
     v = value.strip().replace(" ", "")
     m = re.match(r"^(\d+(?:\.\d+)?)([pnuµm])(\d*)F?", v, re.I)
     if not m:
+        m = re.match(r"^(\d+(?:\.\d+)?)()(\d*)F(?![A-Za-z])", v, re.I)
+    if not m:
+        return None
+    if "." in m.group(1) and m.group(3):
         return None
     num = float(m.group(1) + ("." + m.group(3) if m.group(3) else ""))
-    return num * _UNIT[m.group(2).lower() if m.group(2) != "µ" else "µ"]
+    unit = m.group(2)
+    return num * _UNIT[unit.lower() if unit != "µ" else "µ"]
 
 
 def _prefix(ref: str) -> str:
@@ -36,7 +41,9 @@ def classify(fp, nets: NetTable, owner_ref: str) -> str:
     if p.startswith("C"):
         f = cap_farads(fp.value)
         if "ground" in roles and "supply" in roles:
-            if f is None or f <= 0.1e-6 + 1e-12:
+            if f is None:
+                return ""
+            if f <= 0.1e-6 + 1e-12:
                 return "decoupling_hf"
             if f <= 10e-6 + 1e-12:
                 return "decoupling_mid"
@@ -83,8 +90,12 @@ def generate(board: Board, nets: NetTable, kinds: list[dict], overrides: list[di
         elif len(cands) == 1:
             owner, pins = next(iter(cands.items()))
             kind = classify(fp, nets, owner)
-            row.update(owner_part=owner, owner_pins=" ".join(sorted(pins, key=_natural)), kind=kind,
-                       max_mm=limits.get(kind, ""), status="", rule_text="")
+            if not kind:
+                row.update(owner_part=owner, owner_pins=" ".join(sorted(pins, key=_natural)), kind="",
+                           max_mm="", status="NEEDS_OVERRIDE", rule_text="could not classify part value")
+            else:
+                row.update(owner_part=owner, owner_pins=" ".join(sorted(pins, key=_natural)), kind=kind,
+                           max_mm=limits.get(kind, ""), status="", rule_text="")
         else:
             row.update(owner_part="", owner_pins="", kind="", max_mm="",
                        status="NEEDS_OVERRIDE",
@@ -130,6 +141,8 @@ def measure(board: Board, rows: list[dict], accepted: set[str]) -> list[dict]:
             r["status"] = "LOCKED"
         elif fp is None:
             r["status"] = "MISSING"
+        elif r.get("status") == "NEEDS_OVERRIDE":
+            r["status"] = "NEEDS_OVERRIDE"
         elif not _num(r.get("max_mm")):
             r["status"] = "MANUAL"
         else:

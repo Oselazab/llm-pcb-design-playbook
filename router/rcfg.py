@@ -51,9 +51,28 @@ def load(path=None):
             txt = open(c, encoding='utf-8').read()
             try:
                 import yaml
-                return yaml.safe_load(txt)
+                cfg = yaml.safe_load(txt)
             except ImportError:
-                return _mini_yaml(txt)
+                cfg = _mini_yaml(txt)
+            return _apply_fab_defaults(cfg)
     raise SystemExit('rcfg: no config.yaml found (set ROUTER_CONFIG or run from the router folder)')
+
+
+def _apply_fab_defaults(cfg):
+    from fab_drc import load_fab_drc
+    fab = load_fab_drc((cfg.get('paths') or {}).get('fab_drc'))
+    cfg['fab_drc_resolved'] = fab
+    board = cfg.setdefault('board', {})
+    if board.get('edge_keepout_mm') is None:
+        board['edge_keepout_mm'] = fab['edge_keepout_mm']
+    via = cfg.setdefault('via', {})
+    if via.get('d') is None:
+        via['d'] = fab['via_d_mm']
+    if via.get('drill') is None:
+        via['drill'] = fab['via_drill_mm']
+    clr = cfg.setdefault('clearance', {})
+    if clr.get('base_mm') is None:
+        clr['base_mm'] = fab['base_clearance_mm']
+    return cfg
 
 CFG = load()

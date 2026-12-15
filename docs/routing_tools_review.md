@@ -46,7 +46,7 @@ Weaknesses:
 4. **Borrow Quilter's candidates idea**: run 2–3 engines or settings, and let `pcbgate` write one comparison table (nets routed, vias, DRC by type, safety gate result). The human picks one. This keeps the sign-off gate and uses the market's best routers.
 5. **Rebuild placement next**: it is the larger gap. Until then, document Quilter as the optional AI placement engine, with the playbook's placement gate checking its result.
 6. **Add critical-net support**: generate `.kicad_dru` (diff pairs, length/time-domain tuning, widths) from the rule files for KiCad 10, and route critical nets by hand or with KiCadRoutingTools before the bulk router runs (the Allegro X AI order).
-7. **Keep `router/` but make it optional**: mark it as the advanced, GPU-only engine; tidy the two READMEs into one; keep `PROTOCOL.md` as the protocol every engine follows.
+7. **Keep `router/` but make it optional**: mark it as the advanced, GPU-only engine (v1.2.1 added trace smoothing, fab DRC, pin swap and part nudging), and keep `PROTOCOL.md` as the protocol every engine follows.
 
 ## Sources
 
