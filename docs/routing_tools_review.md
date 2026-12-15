@@ -32,7 +32,7 @@ Strengths no tool above offers:
 - **`router/`'s gating discipline**: transactional rip-up, a net is dropped rather than left illegal, the board is saved only when DRC passes. The lessons in `router/RESULTS.md` (export from the exact board, use the larger of two clearances) apply to every engine.
 
 Weaknesses:
-- **Completion.** `router/` reached ~86–87 % of nets on a 500-part 4-layer board with a 0.35 mm QFN. DeepPCB claims higher medians on (mostly simpler) boards. Not like-for-like, but the in-house router is unlikely to beat dedicated engines on ordinary boards.
+- **Completion.** `router/` reached ~86–87 % of nets on a dense 4-layer board with a fine-pitch QFN. DeepPCB claims higher medians on (mostly simpler) boards. Not like-for-like, but the in-house router is unlikely to beat dedicated engines on ordinary boards.
 - **Hardware.** `router/` needs CUDA (cupy). Most users will not have it; Freerouting runs anywhere.
 - **No diff pairs, length matching or impedance** in `router/` or the gates.
 - **Placement scripts not rebuilt.** Quilter, Flux and Allegro X AI all place parts; the playbook only checks placement.

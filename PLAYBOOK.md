@@ -4,11 +4,11 @@ Version 1.2.1, December 2026. See `CHANGELOG.md`.
 
 This playbook describes a process for designing a PCB with an LLM's help, in KiCad, from the brief to fabrication files. It comes from one completed board. That board had the following:
 
-- a 130 x 130 mm, 4-layer outline;
-- about 500 parts, of which about 360 were fitted;
+- a multi-layer outline;
+- several hundred parts, not all fitted;
 - a mains section, isolated from the logic and from an external port by milled-slot barriers;
-- an energy-metering front end;
-- an MCU with a fine-pitch QFN package and a high-speed PHY.
+- a precision analog front end;
+- an MCU with a fine-pitch QFN package and a fast digital interface.
 
 Every client, product and part-number detail has been removed.
 
@@ -57,7 +57,7 @@ Two human roles appear throughout. The **owner** is the engineer running the pro
 - **Method:** the verification prompt in `prompts/02b_bom_verification.md`. Every value comes from a page opened in that session, with its URL. Anything not confirmed is written `UNVERIFIED`. Each line gets one exact orderable MPN or `NOT SELECTED`. Prices carry the distributor and the date. The CSV columns are fixed.
 - **Observed catches:**
   - a fuse rated below the supply's maximum voltage;
-  - a multiplexed ADC too slow for several AC current channels, replaced by a metering IC;
+  - a multiplexed ADC too slow for the required analog channels, replaced by a dedicated measurement IC;
   - parts made redundant by an EMC-compliant power module;
   - zero-stock parts, and the in-stock alternates for them.
 - **Observed problem:** several manufacturer and distributor sites block automated downloads. Some footprints stayed placeholders for days.
@@ -72,9 +72,9 @@ Two human roles appear throughout. The **owner** is the engineer running the pro
 - **Observed rules (example: 300 V class, overvoltage category III, pollution degree 2):**
   - mains to SELV: creepage at least 8.0 mm and clearance at least 6.4 mm, with milled slots;
   - phase to phase: at least 3.0 mm;
-  - mains to the metal mounting plate: at least 5.5 mm;
+  - mains to exposed metal: per the standard;
   - mains input order: terminal, then fuse, then MOV, then power module.
-  - Slots under the isolation ICs were lengthened after a check found the end pins 7.25 mm apart over the surface, against the 8.0 mm rule.
+  - Slots under the isolation ICs were lengthened after a check found the end pins closer over the surface than the creepage rule.
 - **How the rules reach the board:**
   - domain bands become rule-area keepouts;
   - slots go on Edge.Cuts;
@@ -97,7 +97,7 @@ Two human roles appear throughout. The **owner** is the engineer running the pro
   - an s-expression helper.
 - **Checks:**
   - ERC: 0 errors;
-  - a pin-by-pin read-back of every pin against the intended netlist (about 1,600 pins, 0 mismatches);
+  - a pin-by-pin read-back of every pin against the intended netlist (0 mismatches);
   - a BOM exported from the symbol fields.
 - **Outputs:** the KiCad project, a PDF, a BOM CSV, and `DESIGN_NOTES.md`. The notes record every deviation from the BOM with its reason, the GPIO map, key values, open items and client decisions.
 - **Rule:** once layout starts, the KiCad files become the source. The generator is not re-run, because it would overwrite hand edits.
@@ -127,7 +127,7 @@ Two human roles appear throughout. The **owner** is the engineer running the pro
   - most footprints came from the stock library;
   - the custom ones were drawn from datasheet land patterns;
   - placeholders (right body size, unverified pads) were used where the part was not yet chosen or the datasheet was blocked;
-  - one plug-in module's footprint drew only its pin header, not its 35 x 23 mm body, so the parts underneath were unchecked until a body outline was added on F.Fab.
+  - one plug-in module's footprint drew only its pin header, not its much larger body, so the parts underneath were unchecked until a body outline was added on F.Fab.
 - **Recommendation:** a footprint counts as done only when it has all of these:
   - a source document and page;
   - a pad count equal to the symbol's pin count;
@@ -142,8 +142,8 @@ Two human roles appear throughout. The **owner** is the engineer running the pro
 - **Observed:**
   - The board size grew twice, the second time when the safety spacing was raised. The enclosure had to follow.
   - A trial at 6 layers barely improved routing.
-  - The edges were set by the enclosure: the mains entry on one edge, the sensor leads on another, the optical port nose through a wall cut-out, the field connector on a fourth, and an IR window in the lid.
-  - Inside the logic band, blocks were ordered by signal flow, with heat sources on one side and air sensors on the cool side.
+  - The edges were set by the enclosure: each external interface was given an edge, and one needed an opening in the lid.
+  - Inside the logic band, blocks were ordered by signal flow, with heat sources on one side and temperature-sensitive parts on the cool side.
 - **Gate:** the human decides the size, the layers, the assembly sides and the enclosure-driven placement.
 
 ### Phase 8. Placement: the phase that went wrong first
@@ -168,7 +168,7 @@ DRC checks overlap and clearance, not intent, so it passed. The autorouter then 
 **What fixed it (stage D).**
 1. **Rules before the board.** The rules document is written and approved first.
 2. **Every passive is tied to a named pin of a named part, with a distance limit for its kind.** The table is generated from the netlist. A short, hand-written override list covers what the netlist can't tell: for example, which of two ICs a shared cap belongs to, or where the only analog-ground tie goes.
-3. **Relation rules for ICs and connectors:** an anchor, which face points where, and keep-away distances. Examples: a crystal at least 10 mm from any buck inductor; air sensors at least 25 mm from heat sources.
+3. **Relation rules for ICs and connectors:** an anchor, which face points where, and keep-away distances. Examples: a crystal at least 10 mm from any buck inductor; temperature-sensitive parts kept well away from heat sources.
 4. **IC rotation is scored** by the summed pin-to-partner distance in all four rotations. A tie is broken by a stated reason.
 5. **Placement order, from the shortest allowed link outward.** A later step may never push an earlier part off its pin. The order is:
     1. the frame and locked parts;
@@ -238,7 +238,7 @@ DRC checks overlap and clearance, not intent, so it passed. The autorouter then 
   
   Open connections fell from 152 to 74, then stalled. That was a placement problem.
 - **Observed in hand routing:**
-  - A 0.3 mm power class can't leave 0.2 mm pads on a 0.35 mm pitch. The fix is a neck-down rule inside the IC's courtyard.
+  - A 0.3 mm power class can't leave 0.2 mm pads on a fine pitch. The fix is a neck-down rule inside the IC's courtyard.
   - KiCad later overwrote that custom rule file when Board Setup was saved.
 - **Pre-routing review checklist:**
   - differential or coupling caps placed as mirrored pairs;

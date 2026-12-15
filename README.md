@@ -23,7 +23,7 @@
 
 > **The LLM writes data (rules, decisions, part tables) and code. Deterministic scripts act on the board. Numbered checks decide whether the next step may start.**
 
-Distilled from a real, completed high-complexity board (mains-powered, 130 × 130 mm, 4 layers, ~500 parts, isolated domains, precision energy-metering analog front end, a 50 MHz bus, and a fine-pitch QFN MCU), this playbook eliminates the core failure mode of LLM-assisted PCB design: **wherever the model moved parts or routed traces by reasoning about coordinates directly, it made logical mistakes that still passed KiCad DRC.**
+Distilled from a real, completed high-complexity board (mains-powered, multi-layer, several hundred parts, isolated domains, a precision analog front end, and a fine-pitch QFN MCU), this playbook eliminates the core failure mode of LLM-assisted PCB design: **wherever the model moved parts or routed traces by reasoning about coordinates directly, it made logical mistakes that still passed KiCad DRC.**
 
 All client, product, and proprietary part details have been removed.
 

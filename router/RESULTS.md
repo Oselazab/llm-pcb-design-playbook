@@ -1,6 +1,6 @@
 # Router results: behaviour and speed, in generic terms
 
-Measured on one 4-layer board: about 500 parts, about 250 signal nets to route, a 0.35 mm-pitch QFN MCU, and 3 routing layers (top, one inner layer, bottom) on a 0.05 mm grid, which gives a raster of about 2600 x 2600 cells.
+Measured on one dense 4-layer board: a few hundred signal nets to route, a fine-pitch QFN MCU, and 3 routing layers (top, one inner layer, bottom) on a 0.05 mm grid.
 Hardware: a laptop with a 6 GB mobile RTX GPU (cupy, CUDA 12) and a 4-core CPU.
 Read the numbers as rates and ratios. They will differ on other boards.
 
@@ -16,7 +16,7 @@ Read the numbers as rates and ratios. They will differ on other boards.
 - Changing the net order hardly changes the count. For more nets, change the algorithm (negotiated congestion), not the hardware.
 
 ## Pin-exit planner (exit_plan.py)
-- About 40–60 pins/s on a 0.35 mm QFN plus two smaller ICs (a few seconds per chip). One `linear_sum_assignment` per side, with conflict removal and re-solve.
+- About 40–60 pins/s on a fine-pitch QFN plus two smaller ICs (a few seconds per chip). One `linear_sum_assignment` per side, with conflict removal and re-solve.
 - Pins without an exit are almost always caused by bottom-side decoupling parts and their vias sitting in the ring just outside the pins. Clear that ring first (`cap_replace.py`).
 
 ## PathFinder on the GPU (pathfinder_gpu_fast.py)

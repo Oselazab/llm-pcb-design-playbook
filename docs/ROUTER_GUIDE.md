@@ -30,7 +30,7 @@ flowchart TD
 
 ## Measured Performance (`router/RESULTS.md`)
 
-Measured on a **4-layer board** (~500 parts, ~250 signal nets, 0.35 mm-pitch QFN MCU, 3 routing layers on a 0.05 mm grid ≈ 2600 × 2600 cells) using a **6 GB mobile RTX GPU (CUDA 12 / CuPy)** and a 4-core CPU:
+Measured on a **4-layer board** (dense, a few hundred signal nets, fine-pitch QFN MCU, 3 routing layers on a 0.05 mm grid) using a **6 GB mobile RTX GPU (CUDA 12 / CuPy)** and a 4-core CPU:
 
 ![Router Benchmarks](images/router-benchmarks.png)
 

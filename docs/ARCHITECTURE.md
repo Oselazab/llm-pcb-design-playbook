@@ -10,14 +10,14 @@
 
 ### Why Direct Coordinate Reasoning Fails
 
-On the source board (130 × 130 mm, 4 layers, ~500 parts, 360 fitted, mains + SELV + energy-metering front end + 50 MHz bus + fine-pitch QFN MCU), every attempt to let an LLM move components or draw tracks by reasoning about `(x, y)` coordinates directly produced **logical defects that still passed KiCad DRC**:
+On the source board (multi-layer, several hundred parts, mains + SELV + precision analog front end + fine-pitch QFN MCU), every attempt to let an LLM move components or draw tracks by reasoning about `(x, y)` coordinates directly produced **logical defects that still passed KiCad DRC**:
 
 | Failure Mode Observed | Why DRC Missed It | How the Playbook Prevents It |
 | --- | --- | --- |
 | **Decoupling & crystal caps placed too far** | Copper connectivity is valid; DRC only checks clearance/width | `placement_rules.csv` enforces `max_mm` pad-to-pad limits via `pcbgate measure` |
 | **Pin/package mapping mismatches** | KiCad ERC checks electrical types on the symbol, not datasheet truth | `footprints.csv` + `pinmap_verified.csv` require verified pin counts & datasheet page references |
 | **Reversed diodes / swapped SOT-23 pins** | Valid netlist & valid footprint pads | Phase 5 multi-pass schematic review + s-expression pin-by-pin read-back |
-| **Isolation slot too short under IC** | Slot was present, but end-pin surface creepage was 7.25 mm vs. 8.0 mm | `safety_rules.yaml` + `pcbgate lint` checks barrier band width ≥ required creepage; `pcbgate rules` emits `.kicad_dru` |
+| **Isolation slot too short under IC** | Slot was present, but end-pin surface creepage was below the required creepage | `safety_rules.yaml` + `pcbgate lint` checks barrier band width ≥ required creepage; `pcbgate rules` emits `.kicad_dru` |
 | **Stale geometry dump during routing** | External router didn't see newer hand-routed copper | `router/PROTOCOL.md` requires exporting from the exact target `.kicad_pcb`, stripping `--whole-nets`, and gating with `kicad-cli pcb drc` |
 
 ---
