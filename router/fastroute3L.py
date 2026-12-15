@@ -35,7 +35,7 @@ _cc = {}
 def ncls(n):
     if n in _cc: return _cc[n]
     b = n[:-2] if n.endswith('_x') else n; c = 'Default'
-    for p in PRO['netclass_patterns']:
+    for p in (PRO.get('netclass_patterns') or []):
         if fnmatch.fnmatchcase(b, p['pattern']): c = p['netclass']; break
     _cc[n] = CLS[c]; return CLS[c]
 BASECLR = PL.get('base_clr', 0.127)

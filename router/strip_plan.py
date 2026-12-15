@@ -5,7 +5,7 @@ from rcfg import CFG   # board-specific constants: config.yaml
 G = json.load(open(sys.argv[1])); PRO = json.load(open(sys.argv[2]))['net_settings']; DRU = open(sys.argv[3]).read()
 CLS = {c['name']: c for c in PRO['classes']}
 def cls(n):
-    for p in PRO['netclass_patterns']:
+    for p in (PRO.get('netclass_patterns') or []):
         if fnmatch.fnmatchcase(n, p['pattern']): return p['netclass']
     return 'Default'
 WRULE = set(re.findall(r"[AB]\.NetName\s*==\s*'([^']*)'", DRU))

@@ -35,7 +35,7 @@ def build_clearance_fn(geom: dict, plan: dict):
             return base
         if n not in cache:
             cname = "Default"
-            for pat in pro.get("netclass_patterns", []):
+            for pat in (pro.get("netclass_patterns") or []):
                 if fnmatch.fnmatchcase(n, pat["pattern"]):
                     cname = pat["netclass"]
                     break

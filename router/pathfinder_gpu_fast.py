@@ -12,7 +12,6 @@ import numpy as np
 from scipy import ndimage
 from PIL import Image, ImageDraw
 from shapely.geometry import Polygon, Point, LineString, box as sbox
-from shapely.strtree import STRtree
 import cupy as cp
 from cupyx.scipy import ndimage as cndi
 # GPU port: per-net distance transforms, island labelling and the maze search run on the GPU (cupy).
@@ -42,7 +41,7 @@ _cc = {}
 def ncls(n):
     if n in _cc: return _cc[n]
     b = n[:-2] if n.endswith('_x') else n; c = 'Default'
-    for p in PRO['netclass_patterns']:
+    for p in (PRO.get('netclass_patterns') or []):
         if fnmatch.fnmatchcase(b, p['pattern']): c = p['netclass']; break
     _cc[n] = CLS[c]; return CLS[c]
 BASECLR = PL.get('base_clr', 0.127)
@@ -103,28 +102,6 @@ for r in (json.load(open(PL['reserve'])) if PL.get('reserve') else []):
     if r['net'] == '': stamp(hard[0], poly(r['poly']), KEEP); stamp(vhard, poly(r['poly']), KEEP)
 e = int(CFG['board']['edge_keepout_mm'] / RES)
 for o in hard + [vhard]: o[:e, :] = KEEP; o[-e:, :] = KEEP; o[:, :e] = KEEP; o[:, -e:] = KEEP
-# gpu2: incremental clearance index. A static STRtree over the original items (built once) plus a 2 mm bucket hash
-# of items created while routing; dead items are skipped by their alive flag, so nothing is rebuilt after a path.
-GB = 2.0; NEWB = {}; tree = None
-def rebuild_tree():
-    global tree, static_items
-    if tree is None: static_items = list(items); tree = STRtree([it['g'] for it in static_items])
-def bucket_add(it):
-    b = it['g'].bounds
-    for cx in range(int(b[0] // GB), int(b[2] // GB) + 1):
-        for cy in range(int(b[1] // GB), int(b[3] // GB) + 1): NEWB.setdefault((cx, cy), []).append(it)
-def near_items(q):
-    for i in tree.query(q):
-        it = static_items[i]
-        if it['alive']: yield it
-    b = q.bounds; seen = set()
-    for cx in range(int(b[0] // GB), int(b[2] // GB) + 1):
-        for cy in range(int(b[1] // GB), int(b[3] // GB) + 1):
-            for it in NEWB.get((cx, cy), ()):
-                if not it['alive'] or id(it) in seen: continue
-                seen.add(id(it)); ib = it['g'].bounds
-                if ib[0] <= b[2] and ib[2] >= b[0] and ib[1] <= b[3] and ib[3] >= b[1]: yield it
-rebuild_tree()
 hardg = [cp.asarray(a) for a in hard]; softg = [cp.asarray(a) for a in soft]; vhardg = cp.asarray(vhard); vsoftg = cp.asarray(vsoft)
 for a, g_ in zip(hard + soft + [vhard, vsoft], hardg + softg + [vhardg, vsoftg]): GPU[id(a)] = g_
 print('raster', W, 'x', H, 'in', round(time.time() - t0, 1), 's', flush=True)
@@ -133,75 +110,6 @@ def edt(mask_free, return_indices=False):
     """distance from each pixel to the nearest False pixel of mask_free (GPU, same as scipy distance_transform_edt)."""
     t_ = time.time(); r = cndi.distance_transform_edt(mask_free, return_indices=return_indices); T['edt'] += time.time() - t_
     return r
-
-_SRC = r'''
-#define DIST(z,y,x) dist[((long long)(z)*h+(y))*w+(x)]
-#define IDX(z,y,x) (((long long)(z)*h+(y))*w+(x))
-__device__ __forceinline__ bool okc(const unsigned char* passT, const unsigned char* st, long long i){ return passT[i] || st[i]; }
-// candidate distances into cell (z,y,x), in a fixed order; cb(cand, from_index) is called for each legal edge.
-// in-plane move d from u=(y-dy,x-dx) to v: same passability + diagonal corner rule and the same cost as the CPU dijkstra.
-#define FOR_EDGES(BODY) { \
-  const int DX[8]={1,-1,0,0,1,1,-1,-1}; const int DY[8]={0,0,1,-1,1,-1,1,-1}; \
-  const double DC[8]={1.0,1.0,1.0,1.0,1.4142,1.4142,1.4142,1.4142}; \
-  long long v=IDX(z,y,x); \
-  if (okc(passT,st,v)) { double cv=costT[v]; \
-    for(int d=0; d<8; d++){ int ux=x-DX[d], uy=y-DY[d]; if(ux<0||uy<0||ux>=w||uy>=h) continue; \
-      if(d>=4){ if(!(okc(passT,st,IDX(z,uy,x)) || okc(passT,st,IDX(z,y,ux)))) continue; } \
-      long long u=IDX(z,uy,ux); double cand = dist[u] + DC[d]*(1.0+cv) + (z==1?0.2:0.0); BODY } } \
-  long long p2=(long long)y*w+x; \
-  if (passV[p2]) { for(int z2=0; z2<L; z2++){ if(z2==z) continue; long long u=IDX(z2,y,x); \
-      double cand = dist[u] + vcost + costV[p2]; BODY } } }
-
-extern "C" __global__ void sweep(double* dist, const unsigned char* passT, const double* costT, const unsigned char* passV,
-    const double* costV, const unsigned char* st, int L, int h, int w, int dir, double vcost, int* changed){
-  int t = blockIdx.x*blockDim.x + threadIdx.x;
-  int nl = (dir<2) ? L*h : L*w; if (t>=nl) return;
-  int z, fx; if (dir<2){ z=t/h; fx=t%h; } else { z=t/w; fx=t%w; }
-  int n = (dir<2) ? w : h; int any=0;
-  for (int s=0; s<n; s++){
-    int i = (dir==0||dir==2) ? s : n-1-s; int x, y; if (dir<2){ x=i; y=fx; } else { y=i; x=fx; }
-    double best = DIST(z,y,x);
-    FOR_EDGES( if (cand < best) best = cand; )
-    if (best < DIST(z,y,x)) { DIST(z,y,x) = best; any=1; }
-  }
-  if (any) *changed = 1;
-}
-extern "C" __global__ void prevk(const double* dist, const unsigned char* passT, const double* costT, const unsigned char* passV,
-    const double* costV, const unsigned char* st, const unsigned char* src, int L, int h, int w, double vcost, long long* prev){
-  long long t = (long long)blockIdx.x*blockDim.x + threadIdx.x; if (t >= (long long)L*h*w) return;
-  int z = t/((long long)h*w); int y = (t/w)%h; int x = t%w;
-  prev[t] = -1; double dv = dist[t]; if (src[t] || dv >= 1e17) return;
-  long long found = -1;
-  FOR_EDGES( if (found < 0 && cand == dv) found = u; )
-  prev[t] = found;
-}
-'''
-_mod = cp.RawModule(code=_SRC, options=('-std=c++14',))
-_sweep = _mod.get_function('sweep'); _prevk = _mod.get_function('prevk')
-
-def dijkstra(passT, costT, passV, costV, src, tgt, vcost):
-    """GPU wavefront replacement of the numba dijkstra: Gauss-Seidel Bellman-Ford with alternating row/column sweeps
-    (GAMER-style) until a full round changes nothing, then prev pointers from the fixed point. Same edges, same costs,
-    same passability; returns (end, prev) like the CPU version (prev on the host for the usual path reconstruction)."""
-    L, h, w = passT.shape
-    pT = passT.astype(cp.uint8); st = (src | tgt).astype(cp.uint8); pV = passV.astype(cp.uint8)
-    cT = cp.ascontiguousarray(costT, cp.float64); cV = cp.ascontiguousarray(costV, cp.float64)
-    dist = cp.full((L, h, w), 1e18, cp.float64); dist[src] = 0.0
-    ch = cp.zeros(1, cp.int32); vc = np.float64(vcost); B = 64
-    args = lambda d: (dist, pT, cT, pV, cV, st, np.int32(L), np.int32(h), np.int32(w), np.int32(d), vc, ch)
-    while True:
-        ch.fill(0)
-        for d in (0, 1, 2, 3):
-            nl = L * h if d < 2 else L * w
-            _sweep(((nl + B - 1) // B,), (B,), args(d))
-        T['sweeps'] += 1
-        if int(ch.get()[0]) == 0: break
-    dt = cp.where(tgt, dist, cp.inf)
-    end = int(cp.argmin(dt))
-    if not float(dt.ravel()[end]) < 1e17: return -1, None
-    prev = cp.empty(L * h * w, cp.int64); N = L * h * w
-    _prevk(((N + 255) // 256,), (256,), (dist, pT, cT, pV, cV, st, src.astype(cp.uint8), np.int32(L), np.int32(h), np.int32(w), vc, prev))
-    return end, prev.reshape(L, h, w).get()
 
 _S33 = cp.ones((3, 3), cp.int32)
 def islands(v, sl):
@@ -310,26 +218,28 @@ _sweepB = _bmod.get_function('sweepB'); _traceB = _bmod.get_function('traceB')
 _LDIR_GPU = cp.asarray(LAYER_DIRS, cp.int32)
 MAXLEN = 30000
 
+SYNC_EVERY = max(1, int(os.environ.get('PF_SYNC_EVERY', 4)))
+
 def search_batch(pT, cT, pV, cV, src, tgt, hs, ws, vcost, dist=None):
     """pT,cT,src,tgt: (B,L,Hm,Wm); pV,cV: (B,Hm,Wm). Returns (list of path index arrays (local flat z,y,x) or None, dist).
     With dist given (from the previous connection of the same nets), the sweeps continue from it: adding sources only
     lowers distances, so the old field is a valid upper bound and only the area near the new tree has to re-converge."""
     B, L, Hm, Wm = pT.shape
-    st = (src | tgt).astype(cp.uint8); pT8 = pT.astype(cp.uint8); pV8 = pV.astype(cp.uint8)
+    st = (src | tgt).astype(cp.uint8)
+    pT8 = pT if pT.dtype == cp.uint8 else pT.astype(cp.uint8)
+    pV8 = pV if pV.dtype == cp.uint8 else pV.astype(cp.uint8)
     if dist is None: dist = cp.full(pT.shape, 1e18, cp.float32)
     dist[src] = 0.0
-    hs_ = cp.asarray(hs, cp.int32); ws_ = cp.asarray(ws, cp.int32); ch = cp.zeros(1, cp.int32); vc = np.float32(vcost); ww_ = np.float32(WW_PEN); TB = 64
-    T['rnd'] = 0
+    hs_ = cp.asarray(hs, cp.int32); ws_ = cp.asarray(ws, cp.int32); ch = cp.zeros(1, cp.int32); vc = np.float32(vcost); ww_ = np.float32(WW_PEN); TB = 128
+    rnd = 0
     while True:
-        if T['rnd'] % 2 == 0: ch.fill(0)        # flag covers a pair of rounds; stop when a whole pair changed nothing
+        if rnd % SYNC_EVERY == 0: ch.fill(0)        # flag covers SYNC_EVERY rounds; stop when a whole block changed nothing
         for d in (0, 1, 2, 3):
             nl = B * L * (Hm if d < 2 else Wm)
             _sweepB(((nl + TB - 1) // TB,), (TB,), (dist, pT8, cT, pV8, cV, st, _LDIR_GPU, ww_, np.int32(B), np.int32(L), np.int32(Hm), np.int32(Wm), hs_, ws_, np.int32(d), vc, ch))
         T['sweeps'] += 1
-        rnd = T.get('rnd', 0) + 1; T['rnd'] = rnd
-        if rnd % 2 == 0 and int(ch.get()[0]) == 0: break   # convergence flag read every 2nd round (1 sync per 8 launches)
-        if rnd % 2 == 1: continue
-    T['rnd'] = 0
+        rnd += 1
+        if rnd % SYNC_EVERY == 0 and int(ch.get()[0]) == 0: break   # convergence flag read every SYNC_EVERY rounds
     dt = cp.where(tgt, dist, cp.inf).reshape(B, -1)
     ends = cp.argmin(dt, axis=1); ok = cp.take_along_axis(dt, ends[:, None], 1)[:, 0] < 1e17
     ends = cp.where(ok, ends, -1).astype(cp.int64)
@@ -390,14 +300,18 @@ def footprint(nd):
     gy0 = max(0, int(y.min()) - pad); gx0 = max(0, int(x.min()) - pad); gy1 = min(H, int(y.max()) + pad + 1); gx1 = min(W, int(x.max()) + pad + 1)
     h, ww = gy1 - gy0, gx1 - gx0
     cen = cp.zeros((NL, h, ww), cp.bool_); cen[z, y - gy0, x - gx0] = True
-    vm = cp.zeros((h, ww), cp.bool_)
-    for vz in nd['vias']: vm[vz[0] - gy0, vz[1] - gx0] = True
-    dv = edt(~vm) if len(nd['vias']) else cp.full((h, ww), 1e9)
+    has_vias = len(nd['vias']) > 0
+    if has_vias:
+        vm = cp.zeros((h, ww), cp.bool_)
+        for vz in nd['vias']: vm[vz[0] - gy0, vz[1] - gx0] = True
+        dv = edt(~vm)
     fpT = cp.zeros((NL, h, ww), cp.bool_); fpTW = cp.zeros((NL, h, ww), cp.bool_); dall = None
     for i in range(NL):
-        di = edt(~cen[i]) if bool(cen[i].any()) else cp.full((h, ww), 1e9)
-        fpT[i] = (di <= rf) | (dv <= rvt); fpTW[i] = (di <= rfW) | (dv <= rvtW); dall = di if dall is None else cp.minimum(dall, di)
-    fpV = (dall <= rtv) | (dv <= rvv)
+        di = edt(~cen[i]) if bool(cen[i].any()) else cp.full((h, ww), 1e9, cp.float32)
+        fpT[i] = (di <= rf) | (dv <= rvt) if has_vias else (di <= rf)
+        fpTW[i] = (di <= rfW) | (dv <= rvtW) if has_vias else (di <= rfW)
+        dall = di if dall is None else cp.minimum(dall, di)
+    fpV = (dall <= rtv) | (dv <= rvv) if has_vias else (dall <= rtv)
     return (gy0, gx0, fpT, fpV, fpTW)
 def fp_apply(nd, sign):
     f = nd['fp']
@@ -419,20 +333,20 @@ def route_nets(nets, pres, forbid=False):
     for n_ in nets: fp_apply(NET[n_], -1); NET[n_]['fp'] = None; NET[n_]['path'] = []; NET[n_]['vias'] = []
     nds = [NET[n_] for n_ in nets]; B = len(nds)
     Hm = max(nd['sl'][0].stop - nd['sl'][0].start for nd in nds); Wm = max(nd['sl'][1].stop - nd['sl'][1].start for nd in nds)
-    pT = cp.zeros((B, NL, Hm, Wm), cp.bool_); cT = cp.zeros((B, NL, Hm, Wm), cp.float32)
-    pV = cp.zeros((B, Hm, Wm), cp.bool_); cV = cp.zeros((B, Hm, Wm), cp.float32)
+    pT = cp.zeros((B, NL, Hm, Wm), cp.uint8); cT = cp.zeros((B, NL, Hm, Wm), cp.float32)
+    pV = cp.zeros((B, Hm, Wm), cp.uint8); cV = cp.zeros((B, Hm, Wm), cp.float32)
     lab = cp.zeros((B, NL, Hm, Wm), cp.int32); hs = []; ws = []
     for b, nd in enumerate(nds):
         hpT, hpV = static_pass(nd); sl = nd['sl']; h, w = hpV.shape; hs.append(h); ws.append(w)
-        o = (occW if nd['wide'] else occ)[:, sl[0], sl[1]].astype(cp.float64); vo = vocc[sl].astype(cp.float64)
+        o = (occW if nd['wide'] else occ)[:, sl[0], sl[1]].astype(cp.float32); vo = vocc[sl].astype(cp.float32)
         if forbid:
-            pT[b, :, :h, :w] = hpT & (o == 0); pV[b, :h, :w] = hpV & (vo == 0); cT[b, :, :h, :w] = 0.0
+            pT[b, :, :h, :w] = (hpT & (o == 0)).astype(cp.uint8); pV[b, :h, :w] = (hpV & (vo == 0)).astype(cp.uint8); cT[b, :, :h, :w] = 0.0
         else:
-            pT[b, :, :h, :w] = hpT; pV[b, :h, :w] = hpV
-            cT[b, :, :h, :w] = (1.0 + HIST_F * hist[:, sl[0], sl[1]]) * (1.0 + pres * o) - 1.0
-            cV[b, :h, :w] = VCOST * ((1.0 + HIST_F * vhist[sl]) * (1.0 + pres * vo) - 1.0)
+            pT[b, :, :h, :w] = hpT.astype(cp.uint8); pV[b, :h, :w] = hpV.astype(cp.uint8)
+            cT[b, :, :h, :w] = (np.float32(1.0) + np.float32(HIST_F) * hist[:, sl[0], sl[1]]) * (np.float32(1.0) + np.float32(pres) * o) - np.float32(1.0)
+            cV[b, :h, :w] = np.float32(VCOST) * ((np.float32(1.0) + np.float32(HIST_F) * vhist[sl]) * (np.float32(1.0) + np.float32(pres) * vo) - np.float32(1.0))
         for i_ in range(NL):
-            if LAY[i_].startswith('In'): cT[b, i_, :h, :w] += PL.get('inner_pen', 1.0)
+            if LAY[i_].startswith('In'): cT[b, i_, :h, :w] += np.float32(PL.get('inner_pen', 1.0))
         lab[b, :, :h, :w] = nd['lab']
     # tree = largest island; repeatedly connect the nearest other island
     cnt = [cp.bincount(lab[b].ravel()) for b in range(B)]
@@ -444,8 +358,9 @@ def route_nets(nets, pres, forbid=False):
     dist = None
     while any(hs_live):
         tgt = (lab > 0) & ~tree
+        any_tgt = tgt.any(axis=(1, 2, 3)).get()
         for b in range(B):
-            if hs_live[b] and not bool(tgt[b].any()): hs_live[b] = 0
+            if hs_live[b] and not bool(any_tgt[b]): hs_live[b] = 0
         if not any(hs_live): break
         live = cp.asarray([1 if h_ else 0 for h_ in hs_live], cp.bool_)[:, None, None, None]
         tr = time.time()
@@ -461,9 +376,11 @@ def route_nets(nets, pres, forbid=False):
             nd = nds[b]; y0, x0 = nd['sl'][0].start, nd['sl'][1].start
             z = p_ // (Hm * Wm); y = (p_ // Wm) % Hm; x = p_ % Wm
             zyx = cp.stack([z, y + y0, x + x0], 1); nd['path'].append(zyx)
-            zz = z.get(); yy = (y + y0).get(); xx = (x + x0).get()
-            for k in range(len(zz) - 1):
-                if zz[k] != zz[k + 1]: nd['vias'].append((int(yy[k]), int(xx[k])))
+            if z.size > 1:
+                vidx = cp.nonzero(z[:-1] != z[1:])[0]
+                if vidx.size:
+                    vy = (y[vidx] + y0).get().tolist(); vx = (x[vidx] + x0).get().tolist()
+                    nd['vias'].extend(zip(vy, vx))
     for b, nd in enumerate(nds):
         if nets[b] in failed: nd['path'] = []; nd['vias'] = []
         nd['fp'] = footprint(nd); fp_apply(nd, +1)
@@ -487,6 +404,9 @@ def batches(nets, disjoint=True):
 # ---------------- main loop ----------------
 print('pathfinder: nets', len(order), 'iters', ITERS, 'setup', round(time.time() - t0, 1), 's', flush=True)
 pres = PRES0; todo = list(order); unroutable = set(); best = None; stats = []
+PRES_MAX = float(os.environ.get("PF_PRES_MAX", 200))
+PATIENCE = int(os.environ.get('PF_PATIENCE', 6))
+best_ov = (len(order) + 1, 10**12); stale = 0
 for it in range(ITERS):
     ti = time.time(); bl = batches(todo, disjoint=os.environ.get('PF_DISJOINT', '0') == '1')
     for bt in bl: unroutable |= route_nets(bt, pres)
@@ -498,27 +418,38 @@ for it in range(ITERS):
         if NET[n_]['vias']:
             vv = cp.asarray(NET[n_]['vias'], cp.int64); mv = vocc[vv[:, 0], vv[:, 1]] > 1; vhist[vv[mv, 0], vv[mv, 1]] += 1.0
     nvia = sum(len(NET[n_]['vias']) for n_ in order)
-    st = dict(iter=it + 1, routed_paths=len(todo), batches=len(bl), overlapping_nets=len(bad), overlap_cells=int(sum(ov.values())),
+    ov_cells = int(sum(ov.values()))
+    st = dict(iter=it + 1, routed_paths=len(todo), batches=len(bl), overlapping_nets=len(bad), overlap_cells=ov_cells,
               no_path=len(unroutable), vias=nvia, pres=round(pres, 2), s=round(time.time() - ti, 2)); stats.append(st)
     print('iter', st, flush=True)
     todo = [n_ for n_ in bad if n_ not in unroutable] + [n_ for n_ in order if n_ in unroutable and not NET[n_]['path']]
     # progressive window expansion for nets stuck with no path or persistent overlaps past half-iters
     tiers = [M * 2.5, M * 5.0, max(X1 - X0, Y1 - Y0)]
+    expanded = False
     for n_ in todo:
         if n_ in unroutable or it >= ITERS // 2:
             cur_m = NET[n_]['margin']
             nxt_m = next((tm for tm in tiers if tm > cur_m + 0.1), None)
             if nxt_m is not None:
                 expand_window(NET[n_], nxt_m)
+                expanded = True
     unroutable = set()
-    pres = min(pres * PRES_F, float(os.environ.get("PF_PRES_MAX", 200)))   # cap: huge pres only slows convergence of the sweeps
+    pres = min(pres * PRES_F, PRES_MAX)   # cap: huge pres only slows convergence of the sweeps
     if not bad: break
+    if not expanded and (it >= ITERS // 2 or pres >= PRES_MAX):
+        cur_ov = (len(bad), ov_cells)
+        if cur_ov < best_ov:
+            best_ov = cur_ov; stale = 0
+        else:
+            stale += 1
+            if stale >= PATIENCE: break
 
 # ---------------- legalise (with progressive expansion + transactional cluster rip-up) ----------------
 tl = time.time()
 bad = [n_ for n_ in order if (NET[n_]['path'] and overlaps(NET[n_]) > 0) or not NET[n_]['path']]
 dropped = []
 CLUSTER_MAX = int(os.environ.get('PF_CLUSTER', 6))
+CLUSTER_ITERS = int(os.environ.get('PF_CLUSTER_ITERS', 8))
 FULL_M = max(X1 - X0, Y1 - Y0)
 
 def _box_overlap(a, b):
@@ -543,26 +474,32 @@ for n_ in sorted(bad, key=lambda n_: overlaps(NET[n_])):
     f = route_nets([n_], 0.0, forbid=True)
     if not f and NET[n_]['path'] and overlaps(NET[n_]) == 0:
         continue
-    # 2) Transactional cluster rip-up: rip up nearby routed nets, negotiate, then legalise together
+    # 1b) If statically blocked even ignoring all other signal nets, skip cluster rip-up
+    if route_nets([n_], 0.0, forbid=False):
+        fp_apply(NET[n_], -1); NET[n_]['fp'] = None; NET[n_]['path'] = []; NET[n_]['vias'] = []; dropped.append(n_)
+        continue
+    # 2) Transactional cluster rip-up: rip up nearby routed nets, negotiate in batch, then legalise together
     fp_apply(NET[n_], -1); NET[n_]['fp'] = None; NET[n_]['path'] = []; NET[n_]['vias'] = []
     bx = NET[n_]['box']
     nbrs = [m for m in order if m != n_ and NET[m]['path'] and _box_overlap(bx, NET[m]['box'])]
     nbrs.sort(key=lambda m: (NET[m]['box'][2] - NET[m]['box'][0]) * (NET[m]['box'][3] - NET[m]['box'][1]))
     cluster = nbrs[:CLUSTER_MAX]
     if cluster:
-        snap = _snap([n_] + cluster)
-        before_ok = sum(1 for m in [n_] + cluster if snap[m][0])
+        cluster_nets = [n_] + cluster
+        snap = _snap(cluster_nets)
+        before_ok = sum(1 for m in cluster_nets if snap[m][0])
         c_pres = 1.0
-        for _ci in range(12):
-            for cm in [n_] + cluster:
-                route_nets([cm], c_pres, forbid=False)
-            c_pres = min(c_pres * 1.6, 200.0)
-        for cm in [n_] + cluster:
+        for _ci in range(CLUSTER_ITERS):
+            cf_neg = route_nets(cluster_nets, c_pres, forbid=False)
+            if not cf_neg and all(NET[cm]['path'] and overlaps(NET[cm]) == 0 for cm in cluster_nets):
+                break
+            c_pres = min(c_pres * 1.6, PRES_MAX)
+        for cm in cluster_nets:
             if NET[cm]['path'] and overlaps(NET[cm]) > 0:
                 cf = route_nets([cm], 0.0, forbid=True)
                 if cf or overlaps(NET[cm]) > 0:
                     fp_apply(NET[cm], -1); NET[cm]['fp'] = None; NET[cm]['path'] = []; NET[cm]['vias'] = []
-        after_ok = sum(1 for m in [n_] + cluster if NET[m]['path'] and overlaps(NET[m]) == 0)
+        after_ok = sum(1 for m in cluster_nets if NET[m]['path'] and overlaps(NET[m]) == 0)
         if after_ok > before_ok:
             continue
         _restore(snap)

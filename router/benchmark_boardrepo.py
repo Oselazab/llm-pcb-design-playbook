@@ -27,8 +27,9 @@ from pathlib import Path
 
 ROUTER_DIR = Path(__file__).resolve().parent
 EXCLUDED_PREFIXES = {
-    ".well-known", "api", "about", "blog", "browse", "component",
-    "docs", "login", "pricing", "privacy", "search", "signup", "terms",
+    ".well-known", "api", "about", "blog", "browse", "categories", "category",
+    "component", "docs", "explore", "login", "pricing", "privacy", "projects",
+    "search", "signup", "tag", "tags", "terms", "topic", "topics", "boards",
 }
 CSV_FIELDS = [
     "board", "slug", "layers", "total_nets", "routed_nets", "completion_pct",
@@ -69,8 +70,7 @@ def fetch_repo(slug: str, dest_dir: Path) -> list[tuple[Path, Path]]:
         if any(part.startswith(".") or "backup" in part.lower() for part in pcb.parts):
             continue
         pro = pcb.with_suffix(".kicad_pro")
-        if pro.exists():
-            pairs.append((pcb, pro))
+        pairs.append((pcb, pro))
     return pairs
 
 
@@ -196,7 +196,11 @@ def _run_drc(kicad_cli: str, pcb_path: Path, out_json: Path) -> int:
 
 
 def _run_py(exe: str, script: Path, args: list[str], env: dict[str, str], timeout: int = 600):
-    subprocess.run([exe, str(script)] + args, env=env, check=True, capture_output=True, text=True, timeout=timeout)
+    try:
+        subprocess.run([exe, str(script)] + args, env=env, check=True, capture_output=True, text=True, timeout=timeout)
+    except subprocess.CalledProcessError as e:
+        tail = ((e.stderr or "") + "\n" + (e.stdout or "")).strip()[-300:]
+        raise RuntimeError(f"{script.name} exited {e.returncode}: {tail}") from e
 
 
 def benchmark_board(
@@ -219,7 +223,18 @@ def benchmark_board(
     dru_src = pcb_path.with_suffix(".kicad_dru")
     dru_copy = work_dir / dru_src.name
     shutil.copy2(pcb_path, board_copy)
-    shutil.copy2(pro_path, pro_copy)
+    if pro_path is not None and pro_path.exists():
+        shutil.copy2(pro_path, pro_copy)
+    else:
+        pro_copy.write_text(
+            json.dumps({
+                "net_settings": {
+                    "classes": [{"name": "Default", "track_width": 0.2, "clearance": 0.2}],
+                    "netclass_patterns": [],
+                }
+            }),
+            encoding="utf-8",
+        )
     if dru_src.exists():
         shutil.copy2(dru_src, dru_copy)
     else:
@@ -352,7 +367,7 @@ def main(argv=None):
         for p in args.local_pcb:
             pcb = Path(p).resolve()
             pro = pcb.with_suffix(".kicad_pro")
-            if pcb.exists() and pro.exists():
+            if pcb.exists():
                 targets.append(("local", pcb, pro))
     else:
         slugs = args.repos if args.repos else discover_boardrepo_slugs(limit=args.limit)
