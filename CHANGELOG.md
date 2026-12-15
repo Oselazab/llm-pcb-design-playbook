@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added `docs/routing_tools_review.md`: how the playbook compares with Freerouting, DeepPCB, Quilter, Flux, EasyEDA, KiCad 10, Altium, Cadence, Siemens and others, with recommendations. Linked from the README.
+
 ## v1.2.1 (2026-12-14)
 
 - Added variable fab DRC profile support: bundled local fab DRC as `templates/fab_drc_default.json`, added `router/fab_drc.py` (supporting EasyEDA Pro DRC JSONs and flat overrides via `paths.fab_drc` / `ROUTER_FAB_DRC`), wired defaults into `router/rcfg.py` and `router/config.yaml`, and added `build_fab_dru()` in `tools/pcbgate/rules.py`.

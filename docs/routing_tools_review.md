@@ -32,18 +32,18 @@ Strengths no tool above offers:
 - **`router/`'s gating discipline**: transactional rip-up, a net is dropped rather than left illegal, the board is saved only when DRC passes. The lessons in `router/RESULTS.md` (export from the exact board, use the larger of two clearances) apply to every engine.
 
 Weaknesses:
-- **Completion.** `router/` reached ~86 % of nets on a 500-part 4-layer board with a 0.35 mm QFN. DeepPCB claims higher medians on (mostly simpler) boards. Not like-for-like, but the in-house router is unlikely to beat dedicated engines on ordinary boards.
+- **Completion.** `router/` reached ~86–87 % of nets on a 500-part 4-layer board with a 0.35 mm QFN. DeepPCB claims higher medians on (mostly simpler) boards. Not like-for-like, but the in-house router is unlikely to beat dedicated engines on ordinary boards.
 - **Hardware.** `router/` needs CUDA (cupy). Most users will not have it; Freerouting runs anywhere.
 - **No diff pairs, length matching or impedance** in `router/` or the gates.
 - **Placement scripts not rebuilt.** Quilter, Flux and Allegro X AI all place parts; the playbook only checks placement.
-- **EasyEDA** is supported in words only; `pcbgate` reads KiCad files.
+- **EasyEDA** is only partly supported: `router/fab_drc.py` reads EasyEDA Pro DRC JSON for fab limits, but `pcbgate` and the router read KiCad boards only.
 
 ## Recommendations, in order
 
 1. **Add an engine-neutral routing step** (`router/engines.md` + a small adapter per engine): input = a board plus the strip plan, output = a routed copy, then the same gates. Engines: Freerouting (default, CLI or its MCP tool), DeepPCB (KiCad plugin / upload), Quilter (when placement is also wanted), `router/` (dense fine-pitch, GPU). Record the engine and its settings in `VERSIONS.md`.
 2. **Make Freerouting the documented default**, because it is the one engine that serves both KiCad (plugin / IPC) and EasyEDA (DSN/SES). Add a recipe: export DSN, run `freerouting -de board.dsn -do board.ses -drc`, import SES, run gates.
 3. **EasyEDA path for `pcbgate`**: read the EasyEDA Pro board through its API export (or the neutral board JSON from `daishuge/pcb-skill`, MIT) so the placement, domain and safety gates run on EasyEDA boards too. Use the stdlib Gerber/drill checks as the EDA-neutral final gate.
-4. **Borrow Quilter's candidates idea**: run 2–3 engines or settings, and let `pcbgate` write one comparison table (nets routed, vias, DRC by type, safety gate result). The human picks one. This keeps the sign-off gate and uses the market's best routers.
+4. **Borrow Quilter's candidates idea**: run 2–3 engines or settings (`router/benchmark_boardrepo.py` already does strip-and-reroute benchmarking for one engine and can be extended to others), and let `pcbgate` write one comparison table (nets routed, vias, DRC by type, safety gate result). The human picks one. This keeps the sign-off gate and uses the market's best routers.
 5. **Rebuild placement next**: it is the larger gap. Until then, document Quilter as the optional AI placement engine, with the playbook's placement gate checking its result.
 6. **Add critical-net support**: generate `.kicad_dru` (diff pairs, length/time-domain tuning, widths) from the rule files for KiCad 10, and route critical nets by hand or with KiCadRoutingTools before the bulk router runs (the Allegro X AI order).
 7. **Keep `router/` but make it optional**: mark it as the advanced, GPU-only engine (v1.2.1 added trace smoothing, fab DRC, pin swap and part nudging), and keep `PROTOCOL.md` as the protocol every engine follows.
