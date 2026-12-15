@@ -1,0 +1,82 @@
+[
+  {
+    "name": "data",
+    "condition": "data files consistent: 0 problems",
+    "status": "PASS",
+    "value": "0",
+    "details": []
+  },
+  {
+    "name": "erc",
+    "condition": "ERC errors = 0",
+    "status": "SKIP",
+    "value": "",
+    "details": [
+      "needs --sch and kicad-cli"
+    ]
+  },
+  {
+    "name": "pin_pad_sync",
+    "condition": "schematic/board mismatches = 0",
+    "status": "SKIP",
+    "value": "",
+    "details": [
+      "needs --pcb and kicad-cli"
+    ]
+  },
+  {
+    "name": "drc",
+    "condition": "DRC errors (excluding unrouted) = 0",
+    "status": "SKIP",
+    "value": "",
+    "details": [
+      "needs --pcb and kicad-cli"
+    ]
+  },
+  {
+    "name": "unrouted",
+    "condition": "unrouted connections = 0",
+    "status": "SKIP",
+    "value": "",
+    "details": [
+      "needs --pcb and kicad-cli"
+    ]
+  },
+  {
+    "name": "footprints",
+    "condition": "footprints not VERIFIED = 0 (blocks fab export)",
+    "status": "FAIL",
+    "value": "2",
+    "details": [
+      "Package_SON:WSON-6_1.5x1.5mm_P0.5mm: status VERIFY, not VERIFIED",
+      "Package_SON:WSON-6_1.5x1.5mm_P0.5mm: 3 pads but the symbol has 6 pins"
+    ]
+  },
+  {
+    "name": "domains",
+    "condition": "parts outside their domain band = 0",
+    "status": "PASS",
+    "value": "",
+    "details": [
+      "no domain bands on this board"
+    ]
+  },
+  {
+    "name": "placement",
+    "condition": "fitted parts past their limit, not on the accepted list = 0",
+    "status": "FAIL",
+    "value": "1",
+    "details": [
+      "C4: PAST_LIMIT 4.92 mm > 2 mm to U2 pin 11"
+    ]
+  },
+  {
+    "name": "safety_rules",
+    "condition": "board's .kicad_dru matches safety_rules.yaml",
+    "status": "PASS",
+    "value": "",
+    "details": [
+      "no mains section"
+    ]
+  }
+]

@@ -1,0 +1,4 @@
+project: {name: "mains_mini", confidentiality: "open", ecad_tool: "KiCad", deliver_format: "KiCad 9.0"}
+hard_rules: []
+safety: {mains_on_board: true, target_standard: "IEC 62368-1", overvoltage_category: "II", pollution_degree: "2", certification_in_scope: false}
+envelope: {board_max_mm: [40, 40], layers: 2, assembly_sides: "top", enclosure: ""}

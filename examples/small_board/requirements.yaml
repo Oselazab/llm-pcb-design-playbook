@@ -1,0 +1,34 @@
+# Worked example: a small USB-powered I2C temperature node. Fictional; made to exercise the gates.
+project:
+  name: "sensor_node"
+  confidentiality: "open"
+  ecad_tool: "KiCad"
+  deliver_format: "KiCad 9.0"
+hard_rules:
+  - "USB-C power only, 5 V, no data to a host required"
+  - "no RF radios on board"
+safety:
+  mains_on_board: false
+  target_standard: ""
+  overvoltage_category: ""
+  pollution_degree: ""
+  certification_in_scope: false
+envelope:
+  board_max_mm: [40, 30]
+  layers: 2
+  assembly_sides: "top"
+  enclosure: "off-the-shelf 50 x 40 mm ABS box, USB-C on the left wall"
+interfaces:
+  - {name: "power", type: "USB-C receptacle", edge: "left", notes: "VBUS + GND, CC pull-downs"}
+blocks:
+  - {name: "Power", main_part: "U1 3.3 V LDO", notes: ""}
+  - {name: "MCU", main_part: "U2 QFN-20 MCU, 16 MHz crystal", notes: ""}
+  - {name: "Sensor", main_part: "U3 I2C temperature sensor", notes: "far from the LDO"}
+deliverables:
+  - "native source files"
+  - "Gerber + NC drill"
+  - "pick-and-place (centroid)"
+  - "BOM with verified MPNs"
+contradictions: []
+human_gates:
+  - {gate: "scope + price", who: "owner"}

@@ -1,0 +1,17 @@
+# Board frame for the worked example. 2 layers, one domain, so no bands.
+outline_mm: {x0: 0, y0: 0, w: 40, h: 30}
+stackup: {layers: 2, F.Cu: "signals + parts", B.Cu: "GND pour + few signals", fab_stackup: "1.6 mm FR-4, 1 oz"}
+bands: []
+slots: []
+holes:
+  - {ref: MH1, at: [3, 27], d: 2.2, plated: false}
+  - {ref: MH2, at: [37, 27], d: 2.2, plated: false}
+edges:
+  top: []
+  left: ["J1 USB-C"]
+  right: ["U3 sensor, away from the LDO"]
+  bottom: []
+  lid: []
+heat_side: "left"
+sensing_side: "right"
+locked_groups: []

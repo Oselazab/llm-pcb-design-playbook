@@ -1,0 +1,16 @@
+# routing_order.yaml: routing order and classes. Read by the routing scripts; DRC runs after each step.
+stackup_confirmed_with_fab: false
+netclasses:      # name: {width, clearance, via, nets}; domain netclasses come from safety_rules.yaml
+  POWER_WIDE: {width_mm: 0.5, clearance_mm: 0.2, nets: ["+5V", "+3V3"], neck_down_in_courtyard_mm: 0.2}
+  HS_DIFF_100: {impedance_ohm: 100, differential: true, nets: ["ETH_TX*", "ETH_RX*"]}
+  USB_90: {impedance_ohm: 90, differential: true, nets: ["USB_D*"]}
+order:           # one step per block; the script stops when DRC errors rise
+  - {step: 1, what: "mains", how: "fixed by hand, locked"}
+  - {step: 2, what: "power loops and plane vias", how: "fan-out script, then power_first"}
+  - {step: 3, what: "fine-pitch escapes", how: "stubs + route_ics"}
+  - {step: 4, what: "high-speed buses", how: "by hand or pair script, over unbroken plane"}
+  - {step: 5, what: "analog pairs", how: "by hand, mirrored"}
+  - {step: 6, what: "slow signals", how: "batch autoroute (Freerouting or scripts)"}
+time_box_minutes: 20   # per automated step; report the best result so far when it runs out
+extra_dru: |           # added after the generated safety rules by `pcbgate rules`; keep custom rules here, not in Board Setup
+  # (rule "QFN neck-down" (condition "A.insideCourtyard('U1')") (constraint track_width (min 0.15mm)))
