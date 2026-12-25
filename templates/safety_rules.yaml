@@ -1,0 +1,17 @@
+# safety_rules.yaml: generates keepouts, netclasses and DRC rules (`pcbgate rules`).
+# Numbers are an EXAMPLE (250 V, OVC II, PD2, reinforced); look them up for your standard.
+# Each domain name is also the netclass name the generated .kicad_dru rules refer to.
+domains:
+  - {name: MAINS, nets: ["AC_*"], ground: "AC_N"}
+  - {name: SELV,  nets: ["*"],    ground: "GND"}
+  - {name: EXT,   nets: ["PORT_*"], ground: "PORT_GND"}
+net_domain_overrides: {}       # net -> domain; nets.csv is the main table, so domains are never guessed from names
+spacing_mm:                    # pair of domains -> creepage / clearance
+  MAINS-SELV: {creepage: 5.0, clearance: 3.0, slot_width: 1.0}
+  MAINS-MAINS_live_to_neutral: {clearance: 1.5}
+  MAINS-CHASSIS: {creepage: 2.5, clearance: 1.5}   # CHASSIS is not a netclass: check by hand against mounting holes
+  SELV-EXT: {creepage: 0.0, clearance: 0.0}   # TODO: set from the isolator's rating; lint fails until it is set
+barrier_parts: []              # parts allowed to straddle a barrier (isolators, transformers, the power module)
+locked_parts: []               # never moved by any later script
+input_order: ["terminal", "fuse", "MOV", "power module"]
+certified_parts_csv: "certification_list.csv"   # part, standard, file number, source URL

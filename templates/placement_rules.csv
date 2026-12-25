@@ -1,0 +1,6 @@
+"ref","value","fitted","block","owner_part","owner_pins","nets","kind","max_mm","measured_mm","status","locked","rule_text"
+"C1","100n","yes","MCU","U1","12","3V3 GND","decoupling_hf","2.0","","","","0.1 uF at U1 pin 12, rail pad toward the pin, GND pad to a via"
+"C2","12p","yes","MCU","Y1","1","XTAL_IN GND","crystal_load","2.0","","","","At the crystal pad, mirrored with C3, equal gaps"
+"R1","1k","yes","Analog","U3","5","SENSE_P","signal_chain","5.0","","","","Straight from the connector pin to the ADC pin, mirrored with its N partner"
+"D1","ESD array","yes","USB","J1","2 3","D- D+","connector_protection","5.0","","","","First part after the connector pins"
+"R2","0R","yes","Analog","U3","edge facing MCU","GND GNDA","expert","4.0","","","","The only GND-GNDA tie, under the ADC's digital edge"

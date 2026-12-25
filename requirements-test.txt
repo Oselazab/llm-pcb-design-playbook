@@ -1,0 +1,6 @@
+-r requirements.txt
+numpy
+scipy
+shapely>=2
+pillow
+numba   # CPU router test; skipped without it

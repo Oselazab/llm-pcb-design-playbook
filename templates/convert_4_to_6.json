@@ -1,0 +1,19 @@
+{
+  "_about": "Example for router/convert_layers.py: a 4-layer board (GND on In1, power on In2) becomes 6-layer: In1 GND, In2 and In3 new signal layers, power moves to In4. PLACEHOLDER stackup: replace every thickness and epsilon_r with the values your fab publishes for the stackup you order.",
+  "rename": {"In2.Cu": "In4.Cu"},
+  "copper": ["F.Cu", "In1.Cu", "In2.Cu", "In3.Cu", "In4.Cu", "B.Cu"],
+  "copper_ids": {"In3.Cu": 8, "In4.Cu": 10},
+  "stackup": [
+    {"name": "F.Cu", "type": "copper", "thickness": 0.035},
+    {"type": "prepreg", "thickness": 0.2, "material": "2116", "epsilon_r": 4.2, "loss_tangent": 0.02},
+    {"name": "In1.Cu", "type": "copper", "thickness": 0.0152},
+    {"type": "core", "thickness": 0.3, "material": "FR4", "epsilon_r": 4.6, "loss_tangent": 0.02},
+    {"name": "In2.Cu", "type": "copper", "thickness": 0.0152},
+    {"type": "prepreg", "thickness": 0.4, "material": "7628", "epsilon_r": 4.4, "loss_tangent": 0.02},
+    {"name": "In3.Cu", "type": "copper", "thickness": 0.0152},
+    {"type": "core", "thickness": 0.3, "material": "FR4", "epsilon_r": 4.6, "loss_tangent": 0.02},
+    {"name": "In4.Cu", "type": "copper", "thickness": 0.0152},
+    {"type": "prepreg", "thickness": 0.2, "material": "2116", "epsilon_r": 4.2, "loss_tangent": 0.02},
+    {"name": "B.Cu", "type": "copper", "thickness": 0.035}
+  ]
+}

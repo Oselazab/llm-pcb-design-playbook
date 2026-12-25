@@ -1,0 +1,14 @@
+# Via-in-pad rules for one part. Append to the board's .kicad_dru only after the fab has confirmed the preset, then run DRC
+# before and after and plant one violation: an unknown property switches the whole rule file off without an error.
+# Replace IC_FINE_PITCH_1 and the numbers (preset d, annular ring, drill, hole_clr). The board-wide rules stay as they are;
+# these relax them only for vias inside this part's courtyard.
+
+(rule "VIP_via_size"
+  (condition "A.Type == 'Via' && A.intersectsCourtyard('IC_FINE_PITCH_1')")
+  (constraint via_diameter (min 0.30mm))
+  (constraint annular_width (min 0.05mm))
+  (constraint hole_size (min 0.20mm)))
+
+(rule "VIP_hole_clearance"
+  (condition "A.Type == 'Via' && A.intersectsCourtyard('IC_FINE_PITCH_1')")
+  (constraint hole_clearance (min 0.15mm)))

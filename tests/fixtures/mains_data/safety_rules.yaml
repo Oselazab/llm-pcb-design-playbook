@@ -1,0 +1,10 @@
+domains:
+  - {name: MAINS, nets: ["AC_*"], ground: "AC_N"}
+  - {name: SELV, nets: ["*"], ground: "GND"}
+net_domain_overrides: {}
+spacing_mm:
+  MAINS-SELV: {creepage: 5.0, clearance: 3.0, slot_width: 1.0}
+  MAINS-MAINS_live_to_neutral: {clearance: 1.5}
+  MAINS-CHASSIS: {creepage: 2.5, clearance: 1.5}
+barrier_parts: ["PS1"]
+locked_parts: ["J1", "PS1"]

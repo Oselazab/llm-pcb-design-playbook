@@ -1,0 +1,7 @@
+outline_mm: {x0: 0, y0: 0, w: 40, h: 40}
+stackup: {layers: 2}
+bands:
+  - {domain: MAINS, y: [0, 12]}
+  - {domain: MAINS_BARRIER, y: [12, 20], keepout: true}
+  - {domain: SELV, y: [20, 40]}
+holes: []

@@ -1,0 +1,8 @@
+{
+  "_about": "Via-in-pad (epoxy filled, cap plated) numbers in mm. Read by exit_plan.py, gap_close.py, reroute_net.py and via_off_pad.py; chosen in config.yaml finish.via_in_pad. EXAMPLES, not fab data: confirm every value, the price step for small drills and the layer count the option needs with your fab before use. A preset with a null is refused. The matching KiCad rules are in via_in_pad.kicad_dru.txt.",
+  "presets": {
+    "small_mech_020": {"d": 0.30, "drill": 0.20, "clr": 0.10, "hole_clr": 0.15, "hole_to_hole": 0.25},
+    "small_mech_015": {"d": 0.25, "drill": 0.15, "clr": 0.10, "hole_clr": 0.15, "hole_to_hole": 0.25},
+    "my_fab": {"d": null, "drill": null, "clr": null, "hole_clr": null, "hole_to_hole": null}
+  }
+}
