@@ -20,6 +20,7 @@ Fixes found by running v1.3 on real boards with KiCad 10.0.9.
 
 **Docs and templates**
 - Descriptions, example values and example names are now generic throughout.
+- KiCad 10 is now the stated main version. KiCad 8 and 9 are listed as untested.
 
 **Tests**
 - 75 tests (10 new). The GPU routers now run in the tests without a GPU: `tests/cupy_cpu.py` compiles their kernels for the CPU. Added `requirements-test.txt`.

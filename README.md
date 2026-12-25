@@ -13,7 +13,7 @@ Released 2026-12-25 · [What changed](CHANGELOG.md)
 [![Version](https://img.shields.io/badge/version-v1.3.1-blue.svg)](CHANGELOG.md)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](requirements.txt)
-[![KiCad](https://img.shields.io/badge/KiCad-8%2B%20%2F%209%2B-314CB0.svg)](https://www.kicad.org/)
+[![KiCad](https://img.shields.io/badge/KiCad-10%20(8%20and%209%20untested)-314CB0.svg)](https://www.kicad.org/)
 [![Tests](https://img.shields.io/badge/tests-75%20passing-brightgreen.svg)](tests/)
 [![GPU Router](https://img.shields.io/badge/GPU%20Router-CUDA%20%2F%20CuPy%20Optional-76B900.svg)](router/README.md)
 
@@ -167,6 +167,7 @@ python -m unittest discover -s tests -v
 ## Scope & Disclaimer
 
 - **Scope:** Small to mid-size boards, up to about 6 layers, with or without a mains section. Simpler boards skip the safety and domain steps.
+- **KiCad version:** KiCad 10 is the main version, tested on 10.0.9. KiCad 8 and 9 are untested.
 - **Tooling note:** `cad` in the CSVs refers to any CLI/API tool that reads, edits, and checks KiCad boards with KiCad's engine (`kicad-cli`, `kicad-python` IPC API, or custom scripts).
 - **Safety disclaimer:** This repository provides **process guidance, not safety certification**. Designing to a standard's spacing is not the same as being certified to it.
 - **License:** Licensed under [CC BY-NC-SA 4.0](LICENSE) (Attribution-NonCommercial-ShareAlike 4.0 International).

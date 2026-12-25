@@ -9,7 +9,7 @@ This guide walks you through installing dependencies, running the `pcbgate` veri
 | Requirement | Purpose | Notes |
 | --- | --- | --- |
 | **Python 3.10+** | Core gate runner (`pcbgate`) & test suite | Standard library + `PyYAML>=6.0` |
-| **KiCad 8 or 9+ (`kicad-cli`)** | ERC, DRC, pin/pad parity, and unrouted gates | Optional for `lint`, `table`, `measure`, `rules`; required on `PATH` for full `gates` |
+| **KiCad 10 (`kicad-cli`)** | ERC, DRC, pin/pad parity, and unrouted gates | Tested on 10.0.9; KiCad 8 and 9 are untested. Optional for `lint`, `table`, `measure`, `rules`; required on `PATH` for full `gates` |
 | **Router Dependencies** *(optional)* | External GPU/CPU router (`router/`) | See [`router/requirements.txt`](../router/requirements.txt); CUDA 12 + `cupy` for GPU PathFinder |
 
 Install the core dependency from the repository root:

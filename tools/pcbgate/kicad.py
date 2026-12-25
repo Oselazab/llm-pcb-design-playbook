@@ -1,4 +1,4 @@
-"""Thin wrappers over kicad-cli (KiCad 8 or newer). Each returns parsed JSON or None if unavailable."""
+"""Thin wrappers over kicad-cli (KiCad 10; 8 and 9 are untested). Each returns parsed JSON or None if unavailable."""
 from __future__ import annotations
 
 import json

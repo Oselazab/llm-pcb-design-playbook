@@ -3,7 +3,7 @@ project:
   name: "sensor_node"
   confidentiality: "open"
   ecad_tool: "KiCad"
-  deliver_format: "KiCad 9.0"
+  deliver_format: "KiCad 10.0"
 hard_rules:
   - "USB-C power only, 5 V, no data to a host required"
   - "no parts on the bottom side"

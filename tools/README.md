@@ -1,6 +1,6 @@
 # pcbgate
 
-The gate runner for the playbook. Python 3.10+ and PyYAML; `kicad-cli` (KiCad 8 or newer) on `PATH` for the ERC, DRC, pin/pad and unrouted gates. Run from this folder as `python -m pcbgate ...`, or put `tools/` on `PYTHONPATH`.
+The gate runner for the playbook. Python 3.10+ and PyYAML; `kicad-cli` (KiCad 10; 8 and 9 are untested) on `PATH` for the ERC, DRC, pin/pad and unrouted gates. Run from this folder as `python -m pcbgate ...`, or put `tools/` on `PYTHONPATH`.
 
 | Command | What it does |
 | --- | --- |
