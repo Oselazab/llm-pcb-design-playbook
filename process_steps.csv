@@ -40,7 +40,7 @@
 "9","Routing","DRC to zero","board","DRC report","pcbgate gates (drc, unrouted, safety_rules)","deterministic","Gate: 0 errors, 0 unrouted"
 "9","Routing","Convert the layer stack when escape or congestion is the blocker","board; convert spec","board on the new stack","router/convert_layers.py","deterministic","owner approves the cost; DRC matches the original"
 "9","Routing","Clear bottom parts from the pin band","geometry; plan","moves.json; board","router/cap_replace.py; board_ops.py apply-moves","deterministic","simulated blocked pins drop by half or more"
-"9","Routing","Route with all gates","board","routed board; DRC reports","router/stages.py route","deterministic","Gate: exact clearance 0, planes whole, DRC no worse"
+"9","Routing","Route with all gates","board","routed board; DRC reports","router/stages.py route --engine both","deterministic","Gate: exact clearance 0, planes whole, DRC no worse"
 "9","Routing","Close: plane stitching, short gaps","routed board","board","router/stages.py finish stitch gaps","deterministic","Gate: DRC no worse"
 "9","Routing","Close the last nets by pin swap or by hand","open-nets list","board; pin-map note","owner; board_ops.py pin-swap","judgment","firmware pin map updated"
 "9","Routing","Clean up and count","routed board","board; audit.json","router/stages.py finish via-off-pad; polish; reroute_net.py; route_audit.py","deterministic","Gate: counts improve, DRC no worse"

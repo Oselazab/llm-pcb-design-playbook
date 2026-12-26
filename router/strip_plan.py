@@ -26,6 +26,8 @@ G['tracks'] = [t for t in G['tracks'] if t['net'] not in S]; G['vias'] = [v for 
 json.dump(G, open(sys.argv[4], 'w'))
 # track width: the net class, or classes.default_width_mm for the Default class; never below the board's own minimum
 WMIN = max(0.1, PROJECT.get('board', {}).get('design_settings', {}).get('rules', {}).get('min_track_width') or 0)
+RULES = PROJECT.get('board', {}).get('design_settings', {}).get('rules', {})
+CMIN = max(0.1, RULES.get('min_clearance') or 0)   # DRC holds every net to the board's own minimum, also when its class asks for less
 DEFW = CFG['classes'].get('default_width_mm')
 def width(n):
     if cls(n) == 'Default' and DEFW: return max(WMIN, DEFW)
@@ -33,7 +35,7 @@ def width(n):
 nets = []
 for n in S:
     if npads[n] < 2: continue
-    c = CLS[cls(n)]; nets.append(dict(net=n, w=width(n), clr=max(0.1, c.get('clearance', 0.1))))
+    c = CLS[cls(n)]; nets.append(dict(net=n, w=width(n), clr=max(CMIN, c.get('clearance', 0.1))))
 # shortest nets first (pad bbox half-perimeter)
 at = {}
 for p in G['pads']: at.setdefault(p['net'], []).append(p['at'])

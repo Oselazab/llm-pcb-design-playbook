@@ -49,7 +49,7 @@ flowchart LR
     FP["footprints.csv"] --> GATE
     PCB[".kicad_pcb / .kicad_sch"] --> GATE
 
-    GATE -->|PASS| RTR["External GPU Router<br/>(router/)"]
+    GATE -->|PASS| RTR["Router + Freerouting<br/>(router/)"]
     RTR --> CLR["check_clearance.py<br/>(Exact Shapely Gate)"]
     CLR --> WB["apply_pcbnew.py<br/>(--whole-nets)"]
     WB --> DRC["kicad-cli pcb drc"]

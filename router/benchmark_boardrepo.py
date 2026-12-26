@@ -78,9 +78,10 @@ def _detect_layers(pcb_path: Path) -> tuple[list[str], list[str], list[str]]:
     """Infer copper_layers, route_layers, and layer_dirs from the .kicad_pcb text."""
     txt = pcb_path.read_text(encoding="utf-8", errors="ignore")
     in_layers = []
-    for m in re.finditer(r'\(\s*\d+\s+"(F\.Cu|In\d+\.Cu|B\.Cu)"\s+signal', txt):
+    for m in re.finditer(r'\(\s*\d+\s+"(F\.Cu|In\d+\.Cu|B\.Cu)"\s+(?:signal|power|mixed|jumper)\b', txt):
         if m.group(1) not in in_layers:
             in_layers.append(m.group(1))
+    in_layers.sort(key=lambda l: 0 if l == "F.Cu" else 999 if l == "B.Cu" else int(l[2:-3]))      # stack order: KiCad lists B.Cu second
     if not in_layers:
         in_layers = ["F.Cu", "B.Cu"]
     route_layers = [l for l in in_layers if l != "In1.Cu"] if len(in_layers) >= 4 else list(in_layers)
@@ -120,6 +121,10 @@ def _geom_metrics(geom: dict) -> tuple[float, int]:
     return round(length, 2), len(geom.get("vias", []))
 
 
+def _ring_area(ring: list) -> float:
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1]))) / 2
+
+
 def make_board_config(
     pcb_path: Path,
     pro_path: Path,
@@ -132,6 +137,28 @@ def make_board_config(
     copper_layers, route_layers, layer_dirs = _detect_layers(pcb_path)
     bbox = _geom_bbox(geom)
     fab_val = json.dumps(fab_drc) if fab_drc not in (None, "", "default") else "null"
+    # what the board's own project says; a fab profile given by the user goes first
+    project = json.loads(pro_path.read_text(encoding="utf-8")) if pro_path.exists() else {}
+    classes = project.get("net_settings", {}).get("classes") or [{"name": "Default"}]
+    default = next((c for c in classes if c["name"] == "Default"), classes[0])
+    least = {k: v for k, v in project.get("board", {}).get("design_settings", {}).get("rules", {}).items() if v}      # DRC holds every net to these
+    own = {}
+    if not fab_drc:
+        edge, drill = least.get("min_copper_edge_clearance"), max(default.get("via_drill") or 0, least.get("min_through_hole_diameter", 0))
+        d = max(default.get("via_diameter") or 0, least.get("min_via_diameter", 0), drill + 2 * least.get("min_via_annular_width", 0) if drill else 0)
+        base = max(min((c["clearance"] for c in classes if c.get("clearance")), default=0), least.get("min_clearance", 0))
+        own = dict(d=round(d, 4) or None, drill=drill or None, edge=max(edge, 0.1) if edge else None, base=base or None)
+    # poured nets stay as they are, and an inner layer that is mostly one pour is a plane, not a routing layer
+    area, poured = max((bbox[2] - bbox[0]) * (bbox[3] - bbox[1]), 1e-6), {}
+    for f in geom.get("fills", []):
+        size = sum(_ring_area(p[0]) for p in f["polys"] if p)
+        poured.setdefault(f["layer"], {}).setdefault(f["net"], 0.0)
+        poured[f["layer"]][f["net"]] += size
+    if geom.get("fills"):
+        route_layers = [l for l in copper_layers if not (l.startswith("In") and max(poured.get(l, {0: 0.0}).values()) > 0.4 * area)]
+        layer_dirs = ["H" if i % 2 == 0 else "V" for i in range(len(route_layers))]
+    pours = sorted({n for nets in poured.values() for n, size in nets.items() if n and size > 20.0})
+    fixed = "^(GND|GNDA|AGND|DGND|PGND|VBUS|VCC|VDD|3V3|5V|12V)$|MAINS_|HV_" if not pours else f"^(GND|{'|'.join(map(re.escape, pours))})$|MAINS_|HV_"
     lines = [
         "paths:",
         f"  board: {json.dumps(str(pcb_path))}",
@@ -141,28 +168,28 @@ def make_board_config(
         "",
         "board:",
         f"  bbox: {json.dumps(bbox)}",
-        "  edge_keepout_mm: null",
+        f"  edge_keepout_mm: {json.dumps(own.get('edge'))}",
         f"  copper_layers: {json.dumps(copper_layers)}",
         f"  route_layers: {json.dumps(route_layers)}",
         f"  layer_dirs: {json.dumps(layer_dirs)}",
         "  wrong_way_pen: 0.2",
         "",
         "via:",
-        "  d: null",
-        "  drill: null",
+        f"  d: {json.dumps(own.get('d'))}",
+        f"  drill: {json.dumps(own.get('drill'))}",
         "",
         "clearance:",
-        "  base_mm: null",
+        f"  base_mm: {json.dumps(own.get('base'))}",
         "",
         "nets:",
-        '  fixed_regex: "^(GND|GNDA|AGND|DGND|PGND|VBUS|VCC|VDD|3V3|5V|12V)$|MAINS_|HV_"',
+        f"  fixed_regex: {json.dumps(fixed)}",
         '  plane_nets: ["GND"]',
         '  ground_nets: ["GND", "GNDA", "AGND", "DGND", "PGND"]',
         "",
         "classes:",
-        '  routable: ["Default"]',
-        '  hard: ["PWR", "HV"]',
-        "  hard_min_width_mm: 0.29",
+        f"  routable: {json.dumps([c['name'] for c in classes if c['name'] != 'HV'])}",
+        '  hard: ["HV"]',
+        "  hard_min_width_mm: 5.0",
         "",
         "domains:",
         '  area_prefix: "DOM_"',
@@ -214,6 +241,8 @@ def benchmark_board(
     use_cpu: bool = False,
     smooth_mode: str = "auto",
     fab_drc: str | None = None,
+    engine: str | None = None,
+    minutes: float = 10,
 ) -> dict:
     """Strip and re-route one board, returning a summary metrics row."""
     t0 = time.time()
@@ -255,6 +284,10 @@ def benchmark_board(
     meta = make_board_config(board_copy, pro_copy, dru_copy, geom, cfg_path, fab_drc=fab_drc)
     orig_len, orig_vias = _geom_metrics(geom)
     orig_drc = _run_drc(kicad_cli, board_copy, work_dir / "orig_drc.json") if kicad_cli else -1
+
+    if engine:
+        return _benchmark_engine(engine, minutes, slug, board_copy, work_dir, dict(env, KICAD_PYTHON=kicad_py, KICAD_CLI=kicad_cli or ""), py_exe,
+                                 dict(layers=len(meta["copper_layers"]), orig_length_mm=orig_len, orig_vias=orig_vias, orig_drc_errors=orig_drc), t0)
 
     geom_clean = work_dir / "geom_clean.json"
     plan_strip = work_dir / "plan_strip.json"
@@ -320,6 +353,23 @@ def benchmark_board(
     }
 
 
+def _benchmark_engine(engine: str, minutes: float, slug: str, board: Path, work_dir: Path, env: dict[str, str], py_exe: str, row: dict, t0: float) -> dict:
+    """Route with `stages.py route --engine` and read its combine.json. Its last gate compares with the finished board, so a
+    failing exit code is a result here, not an error."""
+    out = work_dir / "stages"
+    r = subprocess.run([py_exe, str(ROUTER_DIR / "stages.py"), "route", str(board), str(out), "--engine", engine, "--minutes", str(minutes)],
+                       env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if not (out / "combine.json").exists():
+        raise RuntimeError(f"stages.py: {(r.stderr.strip() or r.stdout.strip())[-300:]}")
+    res = json.loads((out / "combine.json").read_text(encoding="utf-8"))
+    report = json.loads((out / "routed_drc.json").read_text(encoding="utf-8"))
+    errors = sum(v["severity"] == "error" for v in report["violations"]) + len(report["unconnected_items"])
+    pct = round(100.0 * res["joined"] / res["planned"], 1) if res["planned"] else 100.0
+    return dict(row, board=board.name, slug=slug, total_nets=res["planned"], routed_nets=res["joined"], completion_pct=pct,
+                new_length_mm=res["length_mm"], new_vias=res["vias"], new_drc_errors=errors, wall_s=round(time.time() - t0, 1),
+                status="PASS" if r.returncode == 0 else "PARTIAL", notes=f"engine={engine}")
+
+
 def write_reports(rows: list[dict], out_dir: Path):
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "results.csv", "w", newline="", encoding="utf-8") as f:
@@ -352,6 +402,9 @@ def main(argv=None):
     ap.add_argument("--local-pcb", nargs="*", default=None, help="Local .kicad_pcb files to benchmark directly")
     ap.add_argument("--out-dir", default="benchmarks")
     ap.add_argument("--cpu", action="store_true", help="Use CPU fastroute3L.py instead of GPU pathfinder_gpu_fast.py")
+    ap.add_argument("--engine", choices=["both", "freerouting", "playbook"], default=None,
+                    help="Route with stages.py and this engine instead of the single-router sequence")
+    ap.add_argument("--minutes", type=float, default=10, help="Limit of one Freerouting run (with --engine)")
     ap.add_argument("--smooth-mode", choices=["auto", "45", "arc"], default="auto")
     ap.add_argument("--fab-drc", default=None, help="Path to fab DRC JSON, or 'default' for templates/fab_drc_default.json")
     ap.add_argument("--kicad-python", default=sys.executable)
@@ -390,7 +443,7 @@ def main(argv=None):
             row = benchmark_board(
                 slug, pcb, pro, work,
                 kicad_py=args.kicad_python, py_exe=sys.executable, kicad_cli=args.kicad_cli,
-                use_cpu=args.cpu, smooth_mode=args.smooth_mode, fab_drc=args.fab_drc,
+                use_cpu=args.cpu, smooth_mode=args.smooth_mode, fab_drc=args.fab_drc, engine=args.engine, minutes=args.minutes,
             )
         except Exception as e:  # noqa: BLE001
             row = {

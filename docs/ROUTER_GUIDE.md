@@ -28,6 +28,69 @@ flowchart TD
 
 ---
 
+## Two Routers, One Command
+
+`stages.py route --engine both` uses [Freerouting](https://github.com/freerouting/freerouting) and the playbook's own rip-up router on the same plan:
+
+```mermaid
+flowchart LR
+    P["Plan<br/>(strip_plan.py)"] --> F["Freerouting<br/>all planned nets"]
+    F --> G1["Exact clearance gate<br/>takes out illegal pieces"]
+    G1 --> R["Rip-up router<br/>open nets only"]
+    R --> G2["Exact clearance gate"]
+    G2 -->|"still open: next round"| F
+    G2 -->|best result| D["KiCad DRC<br/>refused pieces are routed elsewhere"]
+    D --> J["Join pours the<br/>new tracks cut apart"]
+    J --> E["plane gate + DRC gate"]
+    J -.->|"still open: second attempt,<br/>rip-up router first"| R
+```
+
+- **Only progress is kept.** A step counts when fewer connections are missing than before. Otherwise its copper is thrown away.
+- **Both routers see the same board.** Freerouting gets the planned nets only, at the width and clearance of the plan and with the via of `config.yaml`. It also gets the keepouts KiCad's DSN export leaves out: board edge clearance, pads with a clearance override, and copper graphics.
+- **Second attempt.** If nets are still open after DRC, the whole step runs again with the rip-up router first. The attempt with fewer DRC errors becomes `routed.kicad_pcb`.
+- **DRC decides last.** A new piece that DRC refuses is taken out, and the rip-up router looks for another way. Freerouting may neck a track down to reach a tight pad, but never below the board's minimum width.
+- **`combine.json`** in the work folder lists every step, which router made it, and the nets that stay open.
+
+| `--engine` | What runs | Needs |
+|---|---|---|
+| `both` | Freerouting and the rip-up router in turns | Java 25, `FREEROUTING_JAR`, `numba` |
+| `freerouting` | Freerouting alone, same gates | Java 25, `FREEROUTING_JAR` |
+| `playbook` | The routers of this folder: PathFinder with the exit planner when `cupy` is installed, otherwise the rip-up router | `cupy` or `numba` |
+| `auto` (default) | `both` when `FREEROUTING_JAR` is set, otherwise `playbook` | |
+
+```sh
+export FREEROUTING_JAR=~/tools/freerouting-2.5.0.jar     # from its releases page; JAVA=... if the java on PATH is older than 25
+PY stages.py route my_board.kicad_pcb work_route --engine both --minutes 10
+```
+
+`--passes` and `--minutes` limit one Freerouting run (30 and 10). `--rounds` limits the turns (2).
+
+**Your board stays on your machine.** Freerouting runs as a local program. `freeroute.py` switches off its usage statistics and never uses its web API.
+
+**What neither router does:** differential pairs, length matching and impedance. Route those nets by hand first and add them to `nets.fixed_regex`. Freerouting is GPL-3.0 and is not included here; it is started as a separate program.
+
+### Comparison on KiCad's demo boards
+
+Each finished demo board was stripped of its tracks and routed again (`benchmark_boardrepo.py --engine …`). Setup: KiCad 10.0.9, Freerouting 2.5.0 with a limit of 4 minutes per run, 4 CPU cores, no GPU. "Missing" counts the unconnected items KiCad's DRC reports afterwards, cut ground pours included.
+
+| Board | Nets | `both` | `freerouting` | `playbook` (CPU) |
+|---|---|---|---|---|
+| `pic_programmer` | 33 | 33 joined, 0 missing, 32 s | 33 joined, 5 missing, 15 s | 33 joined, 0 missing, 39 s |
+| `complex_hierarchy` | 49 | 49 joined, 0 missing, 19 s | 49 joined, 2 missing, 15 s | 49 joined, 0 missing, 32 s |
+| `multichannel_mixer` | 77 | 77 joined, 0 missing, 102 s | 73 joined, 8 missing, 63 s | 77 joined, 0 missing, 59 s |
+| `interf_u` | 109 | 109 joined, 0 missing, 170 s | 109 joined, 1 missing, 166 s | 86 joined, 29 missing, 107 s |
+| `StickHub` (dense) | 44 | 40 joined, 14 missing, 14 min | 33 joined, 22 missing, 3 min | 39 joined, 35 missing, 16 s |
+| `One-Air-Max` (4 layers) | 110 | 106 joined, 22 missing, 26 min | 101 joined, 39 missing, 5 min | 99 joined, 30 missing, 8 min |
+| `tinytapeout-demo` (4 layers) | 107 | 66 joined, 60 missing, 32 min | 45 joined, 132 missing, 5 min | 65 joined, 128 missing, 3 min |
+
+- `both` finished the first four boards. On those, `freerouting` left connections open on every board and `playbook` on one.
+- No engine finished the three dense boards. `both` left the fewest connections open, but it takes up to four Freerouting runs, so it is the slowest. Expect to move parts or finish such boards by hand.
+- On `One-Air-Max` every engine also added `solder_mask_bridge` errors (10 on the finished board; 12 with `freerouting`, 15 with `playbook`, 16 with `both`).
+- Thermal reliefs are not repaired: `complex_hierarchy` ends with 1 new `starved_thermal` error and `interf_u` with 2, whichever engine is used. Fix those by hand.
+- A net can be joined and still show up as missing: tracks may cut a ground pour into pieces. `both` and `playbook` join the pieces again where there is room (on `One-Air-Max` some stay open).
+
+---
+
 ## Router Behaviour (`router/NOTES.md`)
 
 - **Negotiated congestion beats net ordering:** Reordering nets in the sequential maze routers (`fastroute*`) barely changes how many nets they complete. Use PathFinder (`pathfinder_gpu_fast.py`) for more.
@@ -64,7 +127,7 @@ kicad-cli pcb drc --format json --severity-error -o drc.json my_board.kicad_pcb
 ## After the Router: Closing and Cleaning
 
 ```sh
-PY  stages.py route  my_board.kicad_pcb work_route                    # the sequence above, with DRC and plane gates
+PY  stages.py route  my_board.kicad_pcb work_route --engine both      # or --engine playbook for the sequence above; with DRC and plane gates
 PY  stages.py finish work_route/routed.kicad_pcb work_close stitch gaps
 PY  stages.py finish work_close/2_gaps.kicad_pcb work_vias via-off-pad
 PY  stages.py polish work_vias/1_via-off-pad.kicad_pcb work_polish

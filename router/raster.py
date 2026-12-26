@@ -36,6 +36,8 @@ def net_copper(items, net: str, layers, window, res: float, x0: float, y0: float
         image = Image.new("L", (c1 - c0, r1 - r0), 0)
         for p in getattr(it["g"], "geoms", [it["g"]]):
             ImageDraw.Draw(image).polygon([((x - ox) / res - c0, (y - oy) / res - r0) for x, y in p.exterior.coords], fill=1)
+            for hole in p.interiors:
+                ImageDraw.Draw(image).polygon([((x - ox) / res - c0, (y - oy) / res - r0) for x, y in hole.coords], fill=0)
         cells = np.array(image, dtype=bool)
         if it["kind"] == "pad":
             r, c = np.nonzero(cells)

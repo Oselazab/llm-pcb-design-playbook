@@ -6,11 +6,13 @@ Scope: PCB autorouters and AI layout tools, free and paid, measured against this
 
 Do not compete on the router. The playbook's value is the process around routing: data-driven rules, a protocol with a gate at every step, and DRC as the final word. Make routing a pluggable step, with Freerouting as the free default (it serves KiCad and EasyEDA alike), DeepPCB and Quilter as optional paid engines, and `router/` as the in-house engine for dense fine-pitch work. Every engine's output goes through the same `check_clearance` + `kicad-cli drc` + connectivity gates. The biggest gap against the market is placement, not routing.
 
+**Status, v1.4:** recommendations 1 and 2 are built. `stages.py route --engine both` uses Freerouting and `router/` in turns behind one gate; see [ROUTER_GUIDE.md](ROUTER_GUIDE.md). DeepPCB and Quilter are not connected.
+
 ## The landscape
 
 | Tool | Type | Price | KiCad | EasyEDA | Scope | What it means for the playbook |
 |---|---|---|---|---|---|---|
-| **Freerouting** v2.5 (Oct 2026) | Open-source autorouter (GPL) | Free | KiCad plugin; IPC mode for KiCad 10; DSN/SES | Via DSN/SES (the route JLCPCB's own Claude + EasyEDA write-up used) | Routing | **Integrate as the default engine.** Native CLI with `-drc`, a local REST API and an MCP tool (`autoroute_board`), so an LLM can call it directly |
+| **Freerouting** v2.5 (Oct 2026) | Open-source autorouter (GPL) | Free | KiCad plugin; IPC mode for KiCad 10; DSN/SES | Via DSN/SES (the route JLCPCB's own Claude + EasyEDA write-up used) | Routing | **Integrate as the default engine.** Native CLI, a local REST API and an MCP tool (`autoroute_board`), so an LLM can call it directly |
 | **DeepPCB** (InstaDeep) | Cloud RL router | Paid per board; KiCad plugin is open-source | Plugin for KiCad 10, or upload `.kicad_pcb` | Accepts EasyEDA Pro files | Routing only, keeps placement | **Optional engine.** Claims median 96.9 % completion over 27,721 KiCad boards, sweet spot ≤ 4 layers / ~800 pins, ≤ 1,200 airwires in the public plugin. No DDR length matching |
 | **Quilter** | Cloud AI placement + routing | Free for personal / academic / small teams; usage-based above | Imports KiCad, Altium, Cadence, Siemens | Not listed | Placement, routing, pours, bypass caps, physics checks per candidate | **Optional engine, and the model to borrow from:** several candidates per run, each with a physics/DRC report |
 | **Flux** (Copilot + AI Auto-Layout) | Browser EDA with AI | Credit tiers | Own format | No | Schematic to layout | Not an integration target (closed project format). Borrow the idea of the copilot reviewing against the design's own rules |
@@ -33,7 +35,7 @@ Strengths no tool above offers:
 
 Weaknesses:
 - **Completion.** `router/` can leave nets open on dense boards, and no comparable completion figures are published for it. The in-house router is unlikely to beat dedicated engines on ordinary boards.
-- **Hardware.** `router/` needs CUDA (cupy). Most users will not have it; Freerouting runs anywhere.
+- **Hardware.** The PathFinder router needs CUDA (cupy). Most users will not have it. The rip-up router and Freerouting run on the CPU.
 - **No diff pairs, length matching or impedance** in `router/` or the gates.
 - **Placement scripts not rebuilt.** Quilter, Flux and Allegro X AI all place parts; the playbook only checks placement.
 - **EasyEDA** is only partly supported: `router/fab_drc.py` reads EasyEDA Pro DRC JSON for fab limits, but `pcbgate` and the router read KiCad boards only.
@@ -41,7 +43,7 @@ Weaknesses:
 ## Recommendations, in order
 
 1. **Add an engine-neutral routing step** (`router/engines.md` + a small adapter per engine): input = a board plus the strip plan, output = a routed copy, then the same gates. Engines: Freerouting (default, CLI or its MCP tool), DeepPCB (KiCad plugin / upload), Quilter (when placement is also wanted), `router/` (dense fine-pitch, GPU). Record the engine and its settings in `VERSIONS.md`.
-2. **Make Freerouting the documented default**, because it is the one engine that serves both KiCad (plugin / IPC) and EasyEDA (DSN/SES). Add a recipe: export DSN, run `freerouting -de board.dsn -do board.ses -drc`, import SES, run gates.
+2. **Make Freerouting the documented default**, because it is the one engine that serves both KiCad (plugin / IPC) and EasyEDA (DSN/SES). Add a recipe: export DSN, run `java -jar freerouting.jar -de board.dsn -do board.ses -da --gui.enabled=false`, import SES, run gates. Do not add `-drc`: in version 2.5 it checks the board and does not route it.
 3. **EasyEDA path for `pcbgate`**: read the EasyEDA Pro board through its API export (or the neutral board JSON from `daishuge/pcb-skill`, MIT) so the placement, domain and safety gates run on EasyEDA boards too. Use the stdlib Gerber/drill checks as the EDA-neutral final gate.
 4. **Borrow Quilter's candidates idea**: run 2–3 engines or settings (`router/benchmark_boardrepo.py` already does strip-and-reroute benchmarking for one engine and can be extended to others), and let `pcbgate` write one comparison table (nets routed, vias, DRC by type, safety gate result). The human picks one. This keeps the sign-off gate and uses the market's best routers.
 5. **Rebuild placement next**: it is the larger gap. Until then, document Quilter as the optional AI placement engine, with the playbook's placement gate checking its result.
