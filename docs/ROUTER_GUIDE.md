@@ -87,7 +87,7 @@ Each finished demo board was stripped of its tracks and routed again (`benchmark
 - No engine finished the three dense boards. `both` left the fewest connections open, but it takes up to four Freerouting runs, so it is the slowest. Expect to move parts or finish such boards by hand.
 - On `One-Air-Max` every engine also added `solder_mask_bridge` errors (10 on the finished board; 12 with `freerouting`, 15 with `playbook`, 16 with `both`).
 - Thermal reliefs are not repaired: `complex_hierarchy` ends with 1 new `starved_thermal` error and `interf_u` with 2, whichever engine is used. Fix those by hand.
-- A net can be joined and still show up as missing: tracks may cut a ground pour into pieces. `both` and `playbook` join the pieces again.
+- A net can be joined and still show up as missing: tracks may cut a ground pour into pieces. `both` and `playbook` join the pieces again where there is room (on `One-Air-Max` some stay open).
 
 ---
 
