@@ -79,8 +79,13 @@ Each finished demo board was stripped of its tracks and routed again (`benchmark
 | `complex_hierarchy` | 49 | 49 joined, 0 missing, 19 s | 49 joined, 2 missing, 15 s | 49 joined, 0 missing, 32 s |
 | `multichannel_mixer` | 77 | 77 joined, 0 missing, 102 s | 73 joined, 8 missing, 63 s | 77 joined, 0 missing, 59 s |
 | `interf_u` | 109 | 109 joined, 0 missing, 170 s | 109 joined, 1 missing, 166 s | 86 joined, 29 missing, 107 s |
+| `StickHub` (dense) | 44 | 40 joined, 14 missing, 14 min | 33 joined, 22 missing, 3 min | 39 joined, 35 missing, 16 s |
+| `One-Air-Max` (4 layers) | 110 | 106 joined, 22 missing, 26 min | 101 joined, 39 missing, 5 min | 99 joined, 30 missing, 8 min |
+| `tinytapeout-demo` (4 layers) | 107 | 66 joined, 60 missing, 32 min | 45 joined, 132 missing, 5 min | 65 joined, 128 missing, 3 min |
 
-- `both` finished all four boards. Each router alone left connections open on at least one of them.
+- `both` finished the first four boards. On those, `freerouting` left connections open on every board and `playbook` on one.
+- No engine finished the three dense boards. `both` left the fewest connections open, but it takes up to four Freerouting runs, so it is the slowest. Expect to move parts or finish such boards by hand.
+- On `One-Air-Max` every engine also added `solder_mask_bridge` errors (10 on the finished board; 12 with `freerouting`, 15 with `playbook`, 16 with `both`).
 - Thermal reliefs are not repaired: `complex_hierarchy` ends with 1 new `starved_thermal` error and `interf_u` with 2, whichever engine is used. Fix those by hand.
 - A net can be joined and still show up as missing: tracks may cut a ground pour into pieces. `both` and `playbook` join the pieces again.
 
