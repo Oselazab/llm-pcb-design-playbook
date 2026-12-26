@@ -4,13 +4,13 @@
 
 # LLM PCB Design Playbook
 
-### Current version: v1.3.1
+### Current version: v1.4
 
-Released 2026-12-25 · [What changed](CHANGELOG.md)
+Released 2026-12-26 · [What changed](CHANGELOG.md)
 
 **A model-agnostic, gate-driven process for designing printed circuit boards with an LLM—from brief to fabrication files.**
 
-[![Version](https://img.shields.io/badge/version-v1.3.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.4-blue.svg)](CHANGELOG.md)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](requirements.txt)
 [![KiCad](https://img.shields.io/badge/KiCad-10%20(8%20and%209%20untested)-314CB0.svg)](https://www.kicad.org/)
@@ -118,6 +118,10 @@ See [docs/GATES_REFERENCE.md](docs/GATES_REFERENCE.md) and [tools/README.md](too
 
 ![Trace Smoothing and Domains](docs/images/router-smoothing-and-domains.png)
 
+### Freerouting and this router in one step
+
+`router/stages.py route --engine both` runs [Freerouting](https://github.com/freerouting/freerouting) and the playbook's rip-up router in turns. Freerouting does the bulk, an exact gate takes out what is illegal, the rip-up router closes what is left open, and KiCad's DRC has the last word. No GPU is needed. Freerouting runs locally as a separate program (Java 25, `FREEROUTING_JAR`). Results on KiCad's demo boards are in the [Router Guide](docs/ROUTER_GUIDE.md#two-routers-one-command).
+
 ### After the router
 
 `router/stages.py` closes what the router leaves (plane stitching, short gaps), moves vias off pads, takes out zigzags, and stops at the first gate that fails. [docs/EDIT_PROTOCOL.md](docs/EDIT_PROTOCOL.md) says when to add layers, allow via-in-pad, move parts or hand over to a person, and how to release files that match the checked board (`tools/fab_release.py`).
@@ -133,7 +137,7 @@ A self-contained 40 × 30 mm, 2-layer sensor node (USB-C power, 3.3 V LDO, QFN M
 - **`placement` gate:** Catches `C4` at `4.9 mm` from MCU pin 11 against a `2.0 mm` decoupling limit (`PAST_LIMIT`).
 - **`footprints` gate:** Catches the sensor's WSON footprint still marked `VERIFY` with `3` pads against a `6`-pin symbol.
 
-Run the unit test suite (75 tests; 7 of them need KiCad's python and are skipped without it) from the repository root:
+Run the unit test suite (88 tests; 8 of them need KiCad, one of those also Freerouting, and are skipped without them) from the repository root:
 
 ```sh
 pip install -r requirements-test.txt
@@ -155,7 +159,7 @@ python -m unittest discover -s tests -v
 | [`tools/rename_refs.py`](tools/rename_refs.py) | Rename references in schematic, board and rules in one step |
 | [`tools/fab_release.py`](tools/fab_release.py) | Fab package export, BOM and CPL check, release-to-release Gerber diff |
 | [`examples/small_board/`](examples/small_board/README.md) | Worked 2-layer example board with planted defects and committed gate reports |
-| [`tests/`](tests/) | Unit tests for `pcbgate` and `router` (`75` tests) |
+| [`tests/`](tests/) | Unit tests for `pcbgate` and `router` (`88` tests) |
 | [`process_steps.csv`](process_steps.csv) | Every process step as a structured row (phase, inputs, outputs, tool, deterministic vs. judgment, human gate) |
 | [`scripts_catalog.csv`](scripts_catalog.csv) | Catalog of helper scripts, gate roles, and implementation status |
 | [`VERSION`](VERSION) | Current version number, for people and scripts |

@@ -1,5 +1,30 @@
 # Changelog
 
+## v1.4 (2026-12-26)
+
+Freerouting and the playbook router work as one routing step.
+
+**Added**
+- `stages.py route --engine both|freerouting|playbook|auto`. With `both`, Freerouting routes the planned nets and the playbook's rip-up router takes the nets that stay open. The exact clearance gate runs after each turn, and only progress is kept. If nets are still open after DRC, a second attempt starts with the rip-up router, and the attempt with fewer DRC errors counts. `auto`, the default, is `both` when `FREEROUTING_JAR` is set and `playbook` when it is not.
+- `router/freeroute.py`, `specctra.py` and `export_dsn.py` run Freerouting 2.5 as a local program, with its usage statistics off. `router/combine.py` decides what is kept.
+- When DRC refuses a new track or via, only that piece is taken out, and the rip-up router looks for another way.
+- Ground pours that the new tracks cut apart are joined again (plan key `pours` of `fastroute3L.py`).
+- `--engine playbook` no longer needs a GPU: without `cupy` it uses the rip-up router.
+- `benchmark_boardrepo.py --engine` compares the engines on finished boards.
+- `fastroute3L.py`: plan key `partial` keeps the joins already made when a net cannot be finished.
+
+**Fixed**
+- The export knew the board edge only as a rectangle, so tracks could pass every check and then fail DRC on edge clearance. The real outline, slots and cut-outs are now keepouts for every router.
+- Rule areas that allow tracks (pour or part keepouts, rooms of a multichannel layout) blocked every router. They are no longer exported as keepouts, and an area that only forbids vias stops vias only (`check_clearance.py`, `fastroute3L.py`; the other routers still keep tracks out of it).
+- `strip_plan.py` ignored the board's own minimum clearance when a net class asks for less, so DRC refused the result.
+- Teardrops of stripped nets stayed on the board and were read as pours.
+- `benchmark_boardrepo.py` missed copper layers of type power, mixed or jumper. It also used the vias of the default fab profile and routed the Default class only. It now follows the board's own project unless `--fab-drc` is given.
+- `docs/routing_tools_review.md` recommended `-drc` when routing with Freerouting. In version 2.5 that option checks the board and does not route it.
+
+**Tests**
+- 88 tests (13 new), all run with KiCad 10.0.9 and Freerouting 2.5.0. One test routes a small board with both programs.
+- Not run: KiCad 8 and 9, Windows, EasyEDA boards, and the GPU routers on a real GPU.
+
 ## v1.3.1 (2026-12-25)
 
 Fixes found by running v1.3 on real boards with KiCad 10.0.9.

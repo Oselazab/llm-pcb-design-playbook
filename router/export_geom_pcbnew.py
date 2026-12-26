@@ -74,10 +74,14 @@ for t in b.GetTracks():
                                 w=mm(t.GetWidth()), arc=t.Type() == pcbnew.PCB_ARC_T))
 allz = list(b.Zones()) + [z for fp in b.GetFootprints() for z in fp.Zones()]
 for z in allz:
+    if z.IsTeardropArea(): continue                # drawn from its track by KiCad, not a pour
     zl = [n for n in CU if z.IsOnLayer(LID[n])]
     ol = polys(z.Outline()); outline = ol[0][0] if ol else []
     if z.GetIsRuleArea():
-        D['keepouts'].append(dict(name=z.GetZoneName() or None, layers=zl or CU, rule=str(z.GetDoNotAllowTracks()), outline=outline))
+        no_track, no_via = z.GetDoNotAllowTracks(), z.GetDoNotAllowVias()
+        # an area that only keeps pours or parts out, or marks a room of a multichannel layout, does not stop a track
+        if no_track or no_via or (z.GetZoneName() or '').startswith(CFG['domains']['area_prefix']):
+            D['keepouts'].append(dict(name=z.GetZoneName() or None, layers=zl or CU, rule=str(no_track), outline=outline, **({} if no_track else {'vias_only': True})))
         continue
     for n in zl:
         D['fills'].append(dict(net=z.GetNetname(), name=z.GetZoneName(), layer=n, layers=[n], prio=z.GetAssignedPriority(),
@@ -93,5 +97,17 @@ for d, fp in loose:
         s = pcbnew.SHAPE_POLY_SET(); d.TransformShapeToPolygon(s, LID[n], 0, pcbnew.FromMM(0.005), pcbnew.ERROR_OUTSIDE)
         if fp and any(p.IsOnLayer(LID[n]) and s.Collide(p.GetEffectivePolygon(LID[n], pcbnew.ERROR_INSIDE).Outline(0), 0) for p in fp.Pads() if p.GetEffectivePolygon(LID[n], pcbnew.ERROR_INSIDE).OutlineCount()): continue
         for pp in polys(s): D['keepouts'].append(dict(name='COPPER_GRAPHIC', layers=[n], rule='netless copper', outline=pp[0]))
+# the board edge, with its slots and cut-outs: a keepout, or a track passes every check here and fails DRC at the end
+edge = pcbnew.SHAPE_POLY_SET()
+if b.GetBoardPolygonOutlines(edge, True):
+    grow = max(mm(b.GetDesignSettings().m_CopperEdgeClearance) - BASE, 0.001)
+    for rings in polys(edge):
+        for r in rings:
+            for p, q in zip(r, r[1:] + r[:1]):
+                s = pcbnew.SHAPE_POLY_SET()
+                line = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_SEGMENT)
+                line.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(p[0]), pcbnew.FromMM(p[1]))); line.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(q[0]), pcbnew.FromMM(q[1])))
+                line.SetWidth(pcbnew.FromMM(2 * grow)); line.TransformShapeToPolygon(s, LID[CU[0]], 0, pcbnew.FromMM(0.005), pcbnew.ERROR_OUTSIDE)
+                for pp in polys(s): D['keepouts'].append(dict(name='BOARD_EDGE', layers=CU, rule='edge clearance', outline=pp[0]))
 json.dump(D, open(dst, 'w'))
 print({k: len(v) for k, v in D.items()})

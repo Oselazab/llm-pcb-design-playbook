@@ -411,6 +411,11 @@ class BoardOpsTests(unittest.TestCase):
         self.assertEqual(g["layer_names"]["back"], "B.Cu")
         texts = [k for k in g["keepouts"] if k["name"] == "COPPER_GRAPHIC"]
         self.assertTrue(texts and all(k["layers"] == ["F.Cu"] and math.dist(k["outline"][0], (30, 26)) < 4 for k in texts))
+        areas = {k["name"]: k.get("vias_only", False) for k in g["keepouts"] if (k["name"] or "").startswith("NO_")}
+        self.assertEqual(areas, {"NO_TRACKS": False, "NO_VIAS": True})               # an area without pours does not stop a track
+        edge = [k["outline"] for k in g["keepouts"] if k["name"] == "BOARD_EDGE"]
+        self.assertEqual(len(edge), 4)
+        self.assertTrue(all(min(x, y, 40 - x, 30 - y) < 1 for ring in edge for x, y in ring))
 
     def test_input_board_is_never_overwritten(self):
         r = subprocess.run([KPY, str(ROOT / "router" / "board_ops.py"), "refill", *[str(self.d / "in.kicad_pcb")] * 2], capture_output=True)

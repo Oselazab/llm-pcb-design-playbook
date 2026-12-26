@@ -30,6 +30,7 @@ All board-specific constants live in `config.yaml`. The scripts hold only the al
 | 3 | Exit plan: pin exits for the fine-pitch ICs (stub + via or fan-out, min-cost matching) | `exit_plan.py` | python (CPU) |
 | 4 | Route: PathFinder negotiated congestion on the GPU | `pathfinder_gpu_fast.py` (`pathfinder_gpu.py` = float64 reference) | python + cupy |
 | 4' | Alternatives: sequential maze router with rip-up | `fastroute3L.py` (CPU, 3 layers), `fastroute4.py` (2 layers), `fastroute_gpu.py`, `fastroute_gpu2.py` | python (+ cupy) |
+| 4″ | Freerouting as an engine, alone or in turns with the rip-up router (`stages.py route --engine`) | `export_dsn.py`, `freeroute.py`, `combine.py` | KiCad's python / Java 25 / python |
 | 4b | Smooth: 2nd-pass 45-degree / curved trace smoothing (clearance-gated) | `smooth_routes.py` | python |
 | 5 | Clearance gate: exact shapely check of the new copper; writes a gated copy without the failing nets | `check_clearance.py` | python |
 | 6 | Write-back: strip, add, refill zones, save | `apply_pcbnew.py` (or `apply_fastroute.py` with the IPC API) | KiCad's python |
@@ -69,6 +70,8 @@ kicad-cli pcb drc --format json --severity-error -o drc.json my_board.kicad_pcb
 - `benchmark_boardrepo.py`: discovers public KiCad boards from `https://boardrepo.com/browse` (or local `.kicad_pcb` files), strips signal nets, re-routes, runs DRC, and writes `results.csv` / `results.md`.
 
 - `stages.py`: runs `route`, `finish` or `polish` from a base board to an accepted board and stops at the first failing gate. Needs `KICAD_PYTHON` and `KICAD_CLI` unless they are on `PATH`.
+- `combine.py`: the bookkeeping of `stages.py route --engine both`: the gate between the two routers, merging a repair, and keeping only progress.
+- `freeroute.py`, `specctra.py`, `export_dsn.py`: Freerouting as an engine. Download its jar yourself (GPL-3.0, not part of this repository) and set `FREEROUTING_JAR`, and `JAVA` if the one on `PATH` is older than 25.
 - `geomlib.py`, `grid_astar.py`: the shared exact geometry model and the octilinear A* (numba optional) used by the finishing passes.
 - `board_ops.py`: checked board edits with `pcbnew` (apply an edit list, apply part moves, pin swap, clear a box, widths, merge vias, chamfer, reference texts). Never overwrites its input.
 - `convert_layers.py`: rebuild a board on another layer stack from a spec file (`templates/convert_4_to_6.json`).

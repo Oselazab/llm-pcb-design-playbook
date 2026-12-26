@@ -1,6 +1,6 @@
 # LLM PCB design playbook
 
-Version 1.3.1, December 2026. See `CHANGELOG.md`.
+Version 1.4, December 2026. See `CHANGELOG.md`.
 
 This playbook describes a process for designing a PCB with an LLM's help, in KiCad, from the brief to fabrication files. It is a method: it describes no particular product, and its examples are generic.
 
@@ -245,6 +245,7 @@ DRC checks overlap and clearance, not intent, so it passes. The autorouter then 
   6. slow signals.
   
   Keep the custom rules in a separate file that a script re-applies.
+- **Two routers, one step:** `router/stages.py route --engine both` lets Freerouting route the planned nets, gates the result, and gives the nets that stay open to the playbook's rip-up router. A step is kept only when it joins more pads. Pairs, tuned nets and mains are routed by hand first and listed in `nets.fixed_regex`, because neither router handles them.
 - **After the router stalls:** more runs on the same conditions stop helping. Change the conditions instead: more signal layers, filled via-in-pad on the finest-pitch IC, or bottom parts moved out of its pin band. Then let scripts stitch planes and close short gaps, and finish the last nets by pin swap or by hand.
 - **Recommendation:** follow the decision ladder and the clean-up order in [`docs/EDIT_PROTOCOL.md`](docs/EDIT_PROTOCOL.md). `router/stages.py` runs each stage and stops at the first failing gate. Judge a clean-up with `route_audit.py`, not with a picture.
 - **Prove the rules run:** plant a fault for every safety rule and see DRC report it. Repeat after every change to rules, rule areas or layers.
@@ -338,7 +339,7 @@ DRC checks overlap and clearance, not intent, so it passes. The autorouter then 
 | KiCad SWIG `pcbnew` Python | In-process board scripting | Free. Deprecated since KiCad 9.0; removal planned for 11.0 | Stays local |
 | KiCad IPC API + `kicad-python` | The new stable API to a running KiCad, usable from many languages | Free | Stays local |
 | Python on the s-expression text | Direct edits to the file (translate, rename, group) | Free | Stays local |
-| Freerouting | Autorouter using Specctra `.dsn`/`.ses` files, with a CLI and headless mode | Free, GPL-3.0. The maintainer's time is limited | Stays local (it can also be self-hosted) |
+| Freerouting | Autorouter using Specctra `.dsn`/`.ses` files, with a CLI and headless mode. `router/freeroute.py` runs it as one engine of the routing step | Free, GPL-3.0. The maintainer's time is limited | Stays local when the jar runs on your machine. Version 2.5 sends usage statistics unless started with `-da`, which `freeroute.py` does. Its public web API uploads the board |
 | Cloud AI design and routing services (MCP-connected design tools, cloud auto-placers) | Upload a design and get it placed, routed or checked | Paid plans or free tiers. One major service's free tier may use uploads for training; on-prem or private deployment is offered only on enterprise plans | Uploaded to the vendor's servers |
 
 Sources:

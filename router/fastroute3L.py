@@ -85,12 +85,17 @@ for t in G['tracks']:
 for v_ in G['vias']:
     s_ = rippable(v_['net'])
     add_item(Point(v_['at']).buffer(v_['d'] / 2), v_['net'], {'F.Cu', 'B.Cu', 'In', 'In1.Cu', 'In2.Cu'}, s_, 'via', v_)
+# plan key "pours": nets whose zone fills count as their own copper. A fill gives way to other nets, so it is not drawn.
+for f_ in G.get('fills', []):
+    if f_['net'] in PL.get('pours', []):
+        items += [dict(g=Polygon(r_[0], r_[1:]).buffer(0), net=f_['net'], ls={f_['layer']}, soft=False, alive=True, kind='fill', src=None) for r_ in f_['polys'] if r_ and len(r_[0]) > 2]
+        nid(f_['net'])
 KEEP = -1
 for k in G['keepouts']:
     if (k['name'] or '').startswith(CFG['domains']['area_prefix']): continue
     g = poly(k['outline'])
     for i, l in enumerate(LAY):
-        if l in k['layers']: stamp(hard[i], g, KEEP)
+        if l in k['layers'] and not k.get('vias_only'): stamp(hard[i], g, KEEP)
     stamp(vhard, g, KEEP)
 for r in (json.load(open(PL['reserve'])) if PL.get('reserve') else []):
     if r['net'] == '': stamp(hard[0], poly(r['poly']), KEEP); stamp(vhard, poly(r['poly']), KEEP)
@@ -98,7 +103,7 @@ e = int(CFG['board']['edge_keepout_mm'] / RES)
 for o in hard + [vhard]: o[:e, :] = KEEP; o[-e:, :] = KEEP; o[:, :e] = KEEP; o[:, -e:] = KEEP
 def rebuild_tree():
     global tree, alive_items
-    alive_items = [it for it in items if it['alive']]; tree = STRtree([it['g'] for it in alive_items])
+    alive_items = [it for it in items if it['alive'] and it['kind'] != 'fill']; tree = STRtree([it['g'] for it in alive_items])
 rebuild_tree()
 print('raster', W, 'x', H, 'in', round(time.time() - t0, 1), 's', flush=True)
 
@@ -335,7 +340,7 @@ for rnd in range(PL.get('rounds', 2)):
             return True, '', v_
         budget = [PL.get('budget', 8)]
         ok, why, victims = tx(net, PL.get('depth', 2) if (rnd > 0 or PL.get('rip_first', False)) else 0, frozenset())
-        if not ok: undo(allc, ripped_log)
+        if not ok and not (PL.get('partial') and not ripped_log): undo(allc, ripped_log)   # plan key "partial": keep the joins made so far
         if ok:
             ok_nets.append(net); failed.pop(net, None)
             for it in ripped_log:

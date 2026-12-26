@@ -93,4 +93,17 @@ z.Outline().NewOutline()
 for p in ((1, 1), (39, 1), (39, 29), (1, 29)):
     z.Outline().Append(V(*p))
 b.Add(z)
+for name, x, tracks, vias in (("NO_TRACKS", 32, True, True), ("NO_VIAS", 34, False, True), ("NO_POUR", 36, False, False)):
+    area = pcbnew.ZONE(b)
+    area.SetIsRuleArea(True)
+    area.SetZoneName(name)
+    area.SetLayer(F)
+    area.SetDoNotAllowTracks(tracks)
+    area.SetDoNotAllowVias(vias)
+    for allow in ("SetDoNotAllowPads", "SetDoNotAllowFootprints"):
+        getattr(area, allow)(False)
+    area.Outline().NewOutline()
+    for p in ((x, 3), (x + 1, 3), (x + 1, 5), (x, 5)):
+        area.Outline().Append(V(*p))
+    b.Add(area)
 pcbnew.SaveBoard(sys.argv[1], b)

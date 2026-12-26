@@ -90,6 +90,7 @@ for t in board.GetTracks():
             seg_want[hit] = True
             seg_want[(hit[0], hit[2], hit[1])] = True
             dele.append(t)
+dele += [z for z in board.Zones() if z.IsTeardropArea() and z.GetNetname() in strip_nets]   # they belong to the old tracks
 for d in dele:
     board.Remove(d)
 miss_t = sum(1 for k, v in seg_want.items() if not v) // 2

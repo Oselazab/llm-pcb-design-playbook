@@ -80,12 +80,13 @@ def load_static_items(geom: dict) -> list[tuple]:
             continue
         if len(k.get("outline", [])) > 2:
             items.append((_poly(k["outline"]), None, set(k.get("layers") or []) & all_layers or all_layers,
-                          False, "keepout " + str(k.get("name")), 0.0))
+                          False, ("via keepout " if k.get("vias_only") else "keepout ") + str(k.get("name")), 0.0))
     return items
 
 
 def check_clearance(geom: dict, plan: dict, route_out: dict) -> tuple[list[tuple], list[str], int]:
-    """Run exact shapely clearance checks on new tracks and vias."""
+    """Run exact shapely clearance checks on new tracks and vias. A violation is (shortfall, net, other net, item, other item,
+    [x, y], the new track or via itself)."""
     clr, max_clr = build_clearance_fn(geom, plan)
     all_layers = set(CFG["board"]["copper_layers"])
     items = load_static_items(geom)
@@ -94,29 +95,29 @@ def check_clearance(geom: dict, plan: dict, route_out: dict) -> tuple[list[tuple
     for t in route_out.get("tracks", []):
         if t.get("exit"):
             continue
-        items.append((LineString([t["a"], t["b"]]).buffer(t["w"] / 2), t["net"], {t["layer"]}, True, "new track", 0.0))
+        items.append((LineString([t["a"], t["b"]]).buffer(t["w"] / 2), t["net"], {t["layer"]}, True, "new track", 0.0, t))
     for v in route_out.get("vias", []):
         if v.get("exit"):
             continue
-        items.append((Point(v["at"]).buffer(v["d"] / 2), v["net"], all_layers, True, "new via", 0.0))
+        items.append((Point(v["at"]).buffer(v["d"] / 2), v["net"], all_layers, True, "new via", 0.0, v))
 
     tree = STRtree([i[0] for i in items])
     viol = []
     seen = set()
     for a in range(n_old, len(items)):
-        g, n, ls, _, lab, ex1 = items[a]
+        g, n, ls, _, lab, ex1, src = items[a]
         for b in tree.query(g.buffer(max_clr)):
             if b == a or (b, a) in seen:
                 continue
-            g2, n2, ls2, _, lab2, ex2 = items[b]
-            if n2 == n or not (ls & ls2):
+            g2, n2, ls2, _, lab2, ex2 = items[b][:6]
+            if n2 == n or not (ls & ls2) or (lab2.startswith("via keepout ") and lab != "new via"):
                 continue
             need = max(clr(n), clr(n2), ex1, ex2) if n2 is not None else max(clr(n), ex1, ex2)
             d = g.distance(g2)
             if d < need - 0.0005:                         # KiCad's own DRC tolerance
                 seen.add((a, b))
-                viol.append((round(need - d, 3), n, n2, lab, lab2, [round(c, 2) for c in g.centroid.coords[0]]))
-    viol.sort(reverse=True)
+                viol.append((round(need - d, 3), n, n2, lab, lab2, [round(c, 2) for c in g.centroid.coords[0]], src))
+    viol.sort(key=lambda v: v[0], reverse=True)
     nets = sorted({v[1] for v in viol})
     return viol, nets, len(items) - n_old
 
@@ -147,7 +148,7 @@ def main(argv=None):
     viol, nets, n_new = check_clearance(geom, plan, out)
     print("new items", n_new, "violations", len(viol), "worst shortfall mm", viol[0][0] if viol else 0, "nets involved", len(nets))
     for v in viol[:25]:
-        print(" ", v)
+        print(" ", v[:6])
     Path(argv[2][:-5] + "_drc.json").write_text(json.dumps(dict(violations=viol, nets=nets), indent=1), encoding="utf-8")
     if len(argv) > 3:
         bad = {v[1] for v in viol}

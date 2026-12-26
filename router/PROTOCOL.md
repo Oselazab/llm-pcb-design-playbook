@@ -17,6 +17,8 @@ Each step names its gate. Do not start the next step until the gate passes.
    Gate: blocked pins are reported per IC, and the exits pass the same exact clearance as routing.
 6. **Route** (`pathfinder_gpu_fast.py`, 30 iterations, pres cap 200, HV layer bias, progressive window expansion, and transactional cluster rip-up legalization) on a fine decimal grid rasterized from exact vector geometry (not from a raster screenshot, so every cell retains net, layer, drill, and pad-override metadata; use rendered images for visual inspection only). Writes `_heatmap.json` for any remaining congestion hotspots.
    Gate: legalisation leaves no overlaps.
+   Without a GPU, or with Freerouting, `stages.py route --engine both|freerouting|playbook` replaces steps 5 to 9. Freerouting routes, the gate of step 7 takes out what is illegal, and the rip-up router repairs the open nets.
+   Gate: a step is kept only when fewer connections are missing. Read `combine.json` for who did what.
 6b. **Smooth** (`smooth_routes.py`, `--mode auto|45|arc`): 2nd-pass CPU/Shapely trace smoother that collapses grid staircases into clean 45-degree octilinear bends or smooth curved fillets while enforcing exact clearances.
    Gate: smoothed segments introduce 0 clearance violations.
 6c. **Optional heatmap nudge** (`nudge_parts.py` on `_heatmap.json` + `placement_rules.csv`): if any nets remain open due to component crowding, nudge non-locked passives out of the hotspot while preserving `placement_rules.csv` `max_mm` limits, then re-run `exit_plan.py` and `pathfinder_gpu_fast.py`.
@@ -30,7 +32,7 @@ Each step names its gate. Do not start the next step until the gate passes.
    Gate: no net poured on an inner layer has more unconnected items than on the base board.
 10. **Record:** nets routed, open nets list, DRC counts by type, copper image, times, and a section in the changes log.
 
-`stages.py route BASE.kicad_pcb WORKDIR` runs steps 2 to 9b in this order (without the optional ones and without 6b, which `stages.py polish` replaces) and stops at the first failing gate.
+`stages.py route BASE.kicad_pcb WORKDIR` (with `--engine playbook` and cupy installed) runs steps 2 to 9b in this order (without the optional ones and without 6b, which `stages.py polish` replaces) and stops at the first failing gate.
 
 ## After the router: closing and cleaning
 

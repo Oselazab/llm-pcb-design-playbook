@@ -53,6 +53,8 @@
 "dnpfix.py","Check","Mark board footprints DNP where the schematic says DNP","board; netlist","board","Reusable","to rebuild"
 "pcbgate","Gates","Data lint, every-part rules table, placement measure, footprint/domain/safety-rules gates, ERC/DRC via kicad-cli; writes reports/gates.md","data dir; board; schematic","reports/gates.md, gates.json, placement_check.csv","The gate runner (tools/pcbgate)","in repo"
 "stages.py","Routing","Runs route, finish or polish from a base board to an accepted board","board; config.yaml","accepted board, reports","router/; stops at the first failing gate; replaces pipeline.sh for routing","in repo"
+"combine.py","Routing","Decides which copper of the two routers is kept: gate, merge, turns, loose ends","geometry; plan; copper","copper; history","router/; no KiCad needed; used by stages.py route --engine","in repo"
+"freeroute.py / specctra.py / export_dsn.py","Routing","Runs Freerouting on this machine as one more router engine","geom.json; plan.json; board","out.json","router/; needs Java 25 and FREEROUTING_JAR; planned nets only; the result goes through the same gate","in repo"
 "geomlib.py / grid_astar.py","Routing","Exact clearance model and octilinear A* shared by the finishing passes","geom.json; .kicad_pro","","router/","in repo"
 "raster.py","Routing","Raster base and real net copper shared by the six grid routers","geometry items","","router/","in repo"
 "stitch_planes.py","Routing","Via and stub from stranded plane-net copper into its plane","geom.json; DRC","ops.json","router/; exact check; lists pads with no site","in repo"
